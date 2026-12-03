@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+instance/
+data/
+*.db
+.env
+dist/
+build/
+wheels/
+*.spec
+# never commit the vendor's private licence key
+*private_key*.pem
+.hwtrack-vendor/

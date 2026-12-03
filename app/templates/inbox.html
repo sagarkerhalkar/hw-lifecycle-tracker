@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% from "_macros.html" import chan with context %}
+{% block title %}Inbox{% endblock %}
+{% block content %}
+<h1>Inbox - all channels</h1>
+<p class="sub">WhatsApp, Telegram, email, Google Chat and the web form land here. The bot answers and opens tickets; anything it could not handle is marked <span class="badge b-warn">needs a human</span>.</p>
+<div class="grid g2">
+<div class="panel" style="grid-column: span 2">
+  <table><tr><th>When</th><th>Channel</th><th>From / to</th><th>Message</th><th>Ticket</th><th></th></tr>
+  {% for m in rows %}<tr>
+    <td class="muted">{{ m.created_at[5:16] }}</td><td>{{ chan(m.channel) }}</td>
+    <td>{{ '&larr;'|safe if m.direction == 'in' else '&rarr;'|safe }} {{ m.customer or m.display_name or m.address }}{% if m.customer and not m.verified %} <span class="badge b-warn">unverified</span>{% endif %}
+      <br><span class="muted" style="font-size:12px">{{ m.address }}</span></td>
+    <td>{{ (m.body or '')[:160] }}{% if m.intent %} <span class="badge">{{ m.intent }}</span>{% endif %}
+      {% if m.direction == 'in' and not m.handled %} <span class="badge b-warn">needs a human</span>{% endif %}</td>
+    <td>{% if m.ticket %}<a href="{{ url_for('ui.ticket', tid=m.ticket_id) }}">{{ m.ticket }}</a>{% endif %}</td>
+    <td>{% if m.direction == 'in' and not m.customer_id %}
+      <form method="post" class="row" style="min-width:220px"><input type="hidden" name="action" value="link"><input type="hidden" name="channel" value="{{ m.channel }}"><input type="hidden" name="address" value="{{ m.address }}">
+        <div><select name="customer_id">{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div><div style="flex:0"><button class="small">Link</button></div></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No messages yet. Try the simulator below.</td></tr>{% endfor %}</table>
+</div>
+<div class="panel">
+  <h2>Test the bot (simulate an incoming message)</h2>
+  <p class="muted">Works before WhatsApp / Telegram are connected. Try: "hi", "Laptop SN DL5440A1 not charging", "STATUS", "APPROVE TKT-00001".</p>
+  <form method="post"><input type="hidden" name="action" value="simulate">
+    <div class="row"><div><label>Channel</label><select name="channel"><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="email">Email</option><option value="google_chat">Google Chat</option></select></div>
+      <div><label>Sender (phone / chat id / email)</label><input name="address" value="9876543210"></div><div><label>Name</label><input name="name"></div></div>
+    <label>Message</label><textarea name="text"></textarea><p><button>Send to bot</button></p></form>
+</div>
+</div>
+{% endblock %}

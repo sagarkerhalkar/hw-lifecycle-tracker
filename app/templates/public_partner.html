@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}
+<title>Update {{ s.awb }}</title></head>
+<body><div class="public">
+  <div class="panel">
+    {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}" style="max-height:48px;margin-bottom:8px">{% endif %}
+    <p class="muted">{{ company }} · delivery partner update</p>
+    <h1>AWB {{ s.awb }}</h1>
+    <p class="sub">{{ courier }} · current status: <b>{{ statuses[s.status] }}</b></p>
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    <form method="post">
+      <label>New status</label>
+      <select name="status">{% for k, v in statuses.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <label>Location</label><input name="location">
+      <label>Note (receiver name, reason for failed attempt...)</label><input name="note">
+      <p><button>Update</button></p>
+    </form>
+    <ul class="timeline">{% for e in events %}<li><div class="meta">{{ e.event_time[:16] }} · {{ e.source }}</div>{{ statuses.get(e.status, e.status) }} {{ e.description or '' }}</li>{% endfor %}</ul>
+  </div>
+</div></body></html>

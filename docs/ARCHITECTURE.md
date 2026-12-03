@@ -1,0 +1,272 @@
+# Architecture and code structure
+
+The app is a single Python/Flask service with a SQLite database. It is deliberately small and plain so that one
+developer can run, read and change it. Everything that talks to the outside world sits behind one module per channel.
+
+## Code structure
+
+```text
+hw-lifecycle-tracker/
+├── wsgi.py                     entry point (flask --app wsgi run / gunicorn wsgi:app)
+├── app/
+│   ├── __init__.py             create_app(): config from environment, blueprints, CLI (seed, run-jobs)
+│   ├── schema.sql              all tables (customers ... notifications)
+│   ├── db.py                   SQLite connection per request + tiny query helpers
+│   ├── util.py                 dates, Indian financial year, numbering, phone normalisation
+│   ├── seed.py                 demo data
+│   ├── licensing.py            signed licence keys, editions, limits, trial, machine ID, revocation check
+│   ├── branding.py             white-label: name, logo, colours, contacts per dealer
+│   ├── services/               business logic - no HTTP in here
+│   │   ├── assets.py           customers, channel identities, products, assets, warranties, replacement
+│   │   ├── invoicing.py        manual invoices, plan lines -> contracts, CSV / Zoho import, CSV export
+│   │   ├── tickets.py          ticket status workflow, quotes, service invoices, timeline
+│   │   ├── shipping.py         shipments, courier detection, tracking providers, alerts, receipt OCR
+│   │   ├── intake.py           omnichannel bot: message -> customer -> intent -> ticket / reply
+│   │   ├── notify.py           notification hub: templates, channel routing, de-duplication, log
+│   │   ├── health.py           health readings, score, automatic tickets
+│   │   └── jobs.py             scheduled checks (tracking, alerts, reminders, SLA, mailbox)
+│   ├── channels/               one file per outside messaging system (send + parse inbound)
+│   │   ├── whatsapp.py         WhatsApp Cloud API, signature check, 24 h window fallback
+│   │   ├── telegram.py         Telegram Bot API
+│   │   ├── gchat.py            Google Chat webhook + chat app events
+│   │   └── email.py            SMTP, inbound-parse webhook, IMAP polling
+│   ├── web/
+│   │   ├── ui.py               staff console (login required)
+│   │   ├── webhooks.py         public: channel webhooks, support form, tracking page, partner link
+│   │   └── api.py              JSON API with X-API-Key (health, invoice import, messages)
+│   ├── templates/              Jinja pages
+│   └── static/style.css
+├── run.py                      cross-platform launcher: Waitress server + built-in scheduler
+├── tools/license_tool.py       vendor CLI: keygen, issue, verify licence keys
+├── install/                    install.sh (Linux/macOS/Pi), install.ps1 (Windows), offline bundle builder, systemd unit
+├── Dockerfile, docker-compose.yml
+├── .github/workflows/          tests on Windows/macOS/Linux; release builds (executables, offline bundle, Docker)
+├── tests/                      pytest suite (invoicing, intake, shipping, lifecycle, licensing, UI)
+└── docs/                       plan, architecture, intake, installation, licensing, chat history, screenshots
+```
+
+## How the pieces connect
+
+```mermaid
+flowchart LR
+    subgraph Web["web/ (HTTP)"]
+        UI[ui.py<br/>staff console]
+        WH[webhooks.py<br/>channels, form,<br/>tracking, partner link]
+        API[api.py<br/>health, import]
+    end
+    subgraph Svc["services/ (business logic)"]
+        IN[intake.py]
+        TK[tickets.py]
+        SH[shipping.py]
+        IV[invoicing.py]
+        AS[assets.py]
+        NT[notify.py]
+        HE[health.py]
+        JB[jobs.py]
+    end
+    subgraph Ch["channels/"]
+        WA[whatsapp.py]
+        TG[telegram.py]
+        GC[gchat.py]
+        EM[email.py]
+    end
+    DB[(SQLite<br/>schema.sql)]
+    WH --> IN
+    UI --> TK & SH & IV & IN
+    API --> HE & IV & IN
+    IN --> TK & AS & NT
+    TK --> AS & NT
+    SH --> TK & NT
+    IV --> AS & NT
+    HE --> TK & NT
+    JB --> SH & NT & EM
+    NT --> WA & TG & GC & EM
+    WH -. parse .-> WA & TG & GC & EM
+    Svc --> DB
+```
+
+Rules the code follows:
+
+- **Services never import from `web/`.** Webhooks and pages only translate HTTP into service calls.
+- **Every outbound message goes through `notify.py`**, which writes the `notifications` log first, then sends. A
+  channel without credentials is logged as `dry_run`, so the whole app works before any setup.
+- **De-duplication keys** on notifications make alerts safe to re-run (cron jobs, webhook retries).
+- **Every asset change writes an `asset_events` row**, every ticket change a `ticket_events` row.
+
+## Data model
+
+```mermaid
+erDiagram
+    CUSTOMERS ||--o{ CHANNEL_IDENTITIES : "reached on"
+    CUSTOMERS ||--o{ INVOICES : buys
+    CUSTOMERS ||--o{ ASSETS : owns
+    CUSTOMERS ||--o{ TICKETS : raises
+    CUSTOMERS ||--o{ CONTRACTS : holds
+    INVOICES ||--o{ INVOICE_LINES : has
+    PRODUCTS ||--o{ ASSETS : "model of"
+    PLANS ||--o{ CONTRACTS : "sold as"
+    INVOICE_LINES }o--o| PLANS : "may sell"
+    ASSETS ||--o{ WARRANTIES : "covered by"
+    CONTRACTS ||--o{ WARRANTIES : creates
+    CONTRACTS ||--o{ CONTRACT_ASSETS : covers
+    ASSETS ||--o{ CONTRACT_ASSETS : "in"
+    ASSETS ||--o{ ASSET_EVENTS : history
+    ASSETS ||--o{ HEALTH_READINGS : reports
+    ASSETS ||--o{ TICKETS : "serviced in"
+    ASSETS |o--o| ASSETS : "replaced by"
+    TICKETS ||--o{ TICKET_EVENTS : history
+    TICKETS ||--o{ SHIPMENTS : moves
+    SHIPMENTS ||--o{ SHIPMENT_EVENTS : tracking
+    TICKETS ||--o{ MESSAGES : conversation
+    TICKETS ||--o{ NOTIFICATIONS : sends
+    ASSETS {
+        text serial UK
+        text status
+        int health_score
+    }
+    WARRANTIES {
+        text type "oem dealer extended amc"
+        date start_date
+        date end_date
+    }
+    TICKETS {
+        text number UK
+        text status
+        text coverage
+        text channel
+        datetime sla_due
+    }
+    SHIPMENTS {
+        text awb
+        text courier
+        text status
+        text tracking_source
+        text update_token
+    }
+    MESSAGES {
+        text channel
+        text direction
+        text address
+        text intent
+    }
+```
+
+## Ticket status workflow
+
+```mermaid
+stateDiagram-v2
+    [*] --> new
+    new --> pickup_scheduled: pickup AWB added
+    new --> received: walk-in
+    pickup_scheduled --> in_transit: courier picked up
+    pickup_scheduled --> received
+    in_transit --> received: delivered at service centre
+    received --> diagnosed: cover checked
+    diagnosed --> awaiting_approval: not covered - quote
+    diagnosed --> sent_to_oem
+    diagnosed --> repaired
+    diagnosed --> replaced: new serial
+    awaiting_approval --> approved: customer APPROVE
+    awaiting_approval --> declined: customer DECLINE
+    approved --> sent_to_oem
+    approved --> repaired
+    approved --> replaced
+    sent_to_oem --> repaired
+    sent_to_oem --> replaced
+    declined --> return_shipped
+    repaired --> return_shipped: return AWB added
+    replaced --> return_shipped
+    declined --> delivered
+    repaired --> delivered: handed over
+    replaced --> delivered
+    return_shipped --> delivered: courier scan / partner link
+    delivered --> closed: customer replies YES
+    new --> cancelled
+    pickup_scheduled --> cancelled
+    closed --> [*]
+```
+
+Courier events move tickets automatically: a pickup marked *picked up* moves the ticket to *in transit*, a pickup
+*delivered* moves it to *received*, and a return *delivered* moves it to *delivered* and asks the customer to confirm.
+
+## A WhatsApp message becoming a ticket
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant WA as WhatsApp Cloud API
+    participant WH as /webhooks/whatsapp
+    participant IN as intake.process
+    participant DB as Database
+    participant TK as tickets.create
+    participant NT as notify
+    C->>WA: "Laptop DL5440A2 not charging"
+    WA->>WH: POST webhook (signed)
+    WH->>WH: verify X-Hub-Signature-256
+    WH->>IN: normalised message
+    IN->>DB: already seen this message id? (retries)
+    IN->>DB: find customer by phone
+    IN->>DB: log message in inbox
+    IN->>IN: intent = issue, serial DL5440A2 found
+    IN->>DB: open ticket for this asset already?
+    IN->>TK: create(customer, asset, subject, channel=whatsapp)
+    TK->>DB: ticket + event, asset status in_service, cover = OEM
+    TK->>NT: team_event(ticket_created)
+    NT-->>NT: Google Chat alert to service team
+    IN->>NT: reply on the same channel
+    NT->>WA: "Ticket TKT-00001 created ... Cover: Manufacturer warranty"
+    WA->>C: message
+    WH-->>WA: 200 OK (fast, so Meta does not retry)
+```
+
+## Shipment tracking, with or without a courier API
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Staff
+    participant SH as shipping.py
+    participant AG as AfterShip / TrackCourier.io
+    participant P as Delivery partner (link)
+    participant J as jobs.run_all (cron)
+    participant T as tickets
+    participant N as notify
+    Staff->>SH: AWB typed / receipt photo (OCR)
+    SH->>SH: detect courier from AWB format or receipt words
+    SH->>T: pickup -> ticket "pickup scheduled"
+    SH->>N: customer gets tracking link
+    loop every run of the scheduled checks
+        J->>SH: refresh due shipments
+        SH->>AG: GET status by AWB (if key set)
+        AG-->>SH: checkpoints
+        SH->>SH: normalise -> picked_up / in_transit / delivered ...
+        SH->>T: move ticket (in transit, received, delivered)
+        SH->>N: customer update, team alert on failure
+        J->>SH: check_alerts (not found 24 h, stuck 48 h, late)
+    end
+    P->>SH: no API? partner taps status on /u/token
+    SH->>T: same flow as above
+```
+
+## Scheduled checks
+
+`flask --app wsgi run-jobs` (cron every 15–30 minutes) runs `jobs.run_all()`:
+
+| Check | What it does |
+|---|---|
+| `refresh_shipments` | Polls tracking providers for shipments that are due (hourly when out for delivery, else every 3 h) |
+| `check_alerts` | AWB not found, shipment stuck, past expected date - each alert once |
+| `warranty_reminders` | One reminder per threshold (60 / 30 / 7 days) as cover runs out |
+| `sla_check` | Team alert for tickets due within 6 hours |
+| `expire_contracts` | Marks ended contracts expired |
+| `poll_email` | Reads the support mailbox over IMAP and feeds the intake bot |
+
+## Security notes
+
+- Staff pages need a login (`ADMIN_USER` / `ADMIN_PASSWORD`); set a strong password and `SECRET_KEY` in production.
+- WhatsApp webhooks are signature-checked when `WHATSAPP_APP_SECRET` is set; Telegram uses its secret-token header;
+  email and Google Chat endpoints accept a `?token=`; API calls need `X-API-Key`.
+- The bot only reveals a ticket's status to the customer who owns it.
+- Messages from unknown senders create an *unverified* customer and a team alert, instead of exposing anyone's data.
+- Serve behind HTTPS (the WhatsApp and Telegram webhooks require it).

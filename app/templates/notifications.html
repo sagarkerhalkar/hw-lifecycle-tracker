@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "_macros.html" import chan with context %}
+{% block title %}Notification log{% endblock %}
+{% block content %}
+<h1>Notification log</h1><p class="sub">Every message the system sent or tried to send. <span class="badge">dry_run</span> means that channel's credentials are not set yet.</p>
+<div class="panel">
+  <table><tr><th>When</th><th>Event</th><th>To</th><th>Channel</th><th>Message</th><th>Result</th></tr>
+  {% for n in rows %}<tr><td class="muted">{{ n.created_at[5:16] }}</td><td>{{ n.event.replace('_',' ') }}</td><td>{{ n.audience }}<br><span class="muted">{{ n.recipient }}</span></td>
+    <td>{{ chan(n.channel) }}</td><td>{{ n.body }}</td>
+    <td><span class="badge {{ {'sent':'b-good','failed':'b-bad','dry_run':'b-acc'}.get(n.status, '') }}">{{ n.status }}</span>{% if n.error and n.status == 'failed' %}<br><span class="muted" style="font-size:12px">{{ n.error[:120] }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing sent yet.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

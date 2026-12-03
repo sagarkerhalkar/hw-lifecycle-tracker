@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ inv.number }}{% endblock %}
+{% block content %}
+<div class="noprint row" style="align-items:center;margin-bottom:12px">
+  <div><a href="{{ url_for('ui.invoices') }}">&larr; Invoices</a></div>
+  <div style="flex:0;white-space:nowrap"><button onclick="window.print()">Print / Save PDF</button>
+  {% if inv.status != 'cancelled' %}<form class="inline" method="post" action="{{ url_for('ui.invoice_cancel', iid=inv.id) }}" onsubmit="return confirm('Cancel this invoice?')"><button class="secondary">Cancel invoice</button></form>{% endif %}</div>
+</div>
+<div class="panel">
+  <div class="row" style="align-items:start">
+    <div>{% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="" style="max-height:56px">{% endif %}
+      <h1>{{ brand.brand_name }}</h1><div class="muted">{{ brand.company_address }}</div>{% if brand.company_gstin %}<div>GSTIN {{ brand.company_gstin }}</div>{% endif %}
+      <div class="muted">{{ brand.support_phone }} {{ brand.support_email }} {{ brand.support_website }}</div></div>
+    <div style="text-align:right"><h2>{{ 'TAX INVOICE' if inv.kind == 'sale' else inv.kind.upper() ~ ' INVOICE' }}</h2>
+      <div><b>{{ inv.number }}</b></div><div>Date {{ inv.invoice_date }}</div>
+      {% if inv.status == 'cancelled' %}<span class="badge b-bad">CANCELLED</span>{% endif %}</div>
+  </div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+  <div><b>Bill to:</b> {{ inv.customer }}{% if inv.cgstin %} · GSTIN {{ inv.cgstin }}{% endif %}<br><span class="muted">{{ inv.caddress or '' }} {{ inv.cphone or '' }}</span></div>
+  <table style="margin-top:14px"><tr><th>#</th><th>Item</th><th>Serials</th><th>Qty</th><th>Rate</th><th>GST %</th><th style="text-align:right">Amount</th></tr>
+  {% for l in lines %}<tr><td>{{ loop.index }}</td><td>{{ l.description }}</td><td style="font-size:12px">{{ (l.serials or '').replace('\n', ', ') }}</td>
+    <td>{{ l.qty|int }}</td><td>{{ l.unit_price|money }}</td><td>{{ l.gst_rate|int }}</td><td style="text-align:right">{{ l.line_total|money }}</td></tr>{% endfor %}
+  <tr><td colspan="6" style="text-align:right">Taxable value</td><td style="text-align:right">{{ inv.subtotal|money }}</td></tr>
+  <tr><td colspan="6" style="text-align:right">GST</td><td style="text-align:right">{{ inv.tax|money }}</td></tr>
+  <tr><td colspan="6" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>{{ inv.total|money }}</b></td></tr></table>
+  {% if inv.notes %}<p class="muted">{{ inv.notes }}</p>{% endif %}
+  {% if brand.invoice_footer %}<p style="font-size:12.5px">{{ brand.invoice_footer }}</p>{% endif %}
+  <p class="muted" style="font-size:12px">GST is shown as one amount; split CGST/SGST or IGST in your accounting software by place of supply. Source: {{ inv.source }}.</p>
+</div>
+{% endblock %}

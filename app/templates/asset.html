@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% from "_macros.html" import tbadge, cov with context %}
+{% block title %}{{ a.serial }}{% endblock %}
+{% block content %}
+<h1>{{ a.brand }} {{ a.model }} · {{ a.serial }}</h1>
+<p class="sub">{{ a.customer or 'No customer' }} · {{ a.status.replace('_',' ') }} · current cover {{ cov(coverage) }}
+  {% if replaced_by %} · replaced by <a href="{{ url_for('ui.asset', aid=replaced_by.id) }}">{{ replaced_by.serial }}</a>{% endif %}
+  · <a href="{{ url_for('ui.ticket_new', serial=a.serial) }}">Open ticket</a></p>
+<div class="grid g2">
+  <div>
+    <div class="panel"><h2>Warranty &amp; cover</h2>
+      <table><tr><th>Type</th><th>From</th><th>To</th><th>Source</th></tr>
+      {% for w in warranties %}<tr><td>{{ w.type.upper() }}</td><td>{{ w.start_date }}</td><td>{{ w.end_date }}</td><td class="muted">{{ w.source }} {{ w.notes or '' }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No warranty recorded.</td></tr>{% endfor %}</table></div>
+    <div class="panel"><h2>Tickets</h2>
+      <table>{% for t in tickets %}<tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a></td><td>{{ t.subject }}</td><td>{{ tbadge(t.status) }}</td></tr>
+      {% else %}<tr><td class="muted">No tickets.</td></tr>{% endfor %}</table></div>
+    <div class="panel"><h2>Health readings</h2>
+      <table><tr><th>When</th><th>Disk %</th><th>Battery %</th><th>CPU °C</th></tr>
+      {% for r in readings %}<tr><td>{{ r.created_at[:16] }}</td><td>{{ r.disk_health or '-' }}</td><td>{{ r.battery_pct or '-' }}</td><td>{{ r.cpu_temp or '-' }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No agent data. Send readings to /api/health.</td></tr>{% endfor %}</table></div>
+  </div>
+  <div class="panel"><h2>Full history</h2>
+    <ul class="timeline">{% for e in events %}<li><div class="meta">{{ e.created_at }} · {{ e.actor }}</div><b>{{ e.event.replace('_',' ') }}</b> {{ e.detail or '' }}</li>{% endfor %}</ul>
+  </div>
+</div>
+{% endblock %}

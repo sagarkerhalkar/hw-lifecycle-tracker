@@ -1,0 +1,177 @@
+"""Notification hub: one event -> the right channels, with a full outbox log.
+
+Customer messages go to the customer's preferred channel (WhatsApp / Telegram / email),
+plus email for documents. Team alerts go to Google Chat and the team mailbox.
+Channels without credentials are logged as 'dry_run' so the app works before setup.
+"""
+from flask import current_app
+
+from ..db import one, run
+from ..util import now_s
+from . import assets as A
+
+
+class _Safe(dict):
+    def __missing__(self, key):
+        return "-"
+
+
+CUSTOMER_TEMPLATES = {
+    "sale_registered": "Thank you for buying from {company}. Invoice {invoice}. Serial(s): {serials}. "
+                       "Warranty valid till {warranty_end}. Message us here any time for support.",
+    "ticket_created": "Ticket {ticket} created for {asset}. Issue: {subject}. Cover: {coverage}. "
+                      "We will share pickup details shortly. Send STATUS {ticket} for an update any time.",
+    "pickup_scheduled": "Pickup booked for ticket {ticket}. Courier: {courier}, AWB {awb}. Track live: {track_url}",
+    "shipment_update": "Ticket {ticket}: your {direction} shipment (AWB {awb}) is now {status_label}. {detail}",
+    "shipment_delayed": "Ticket {ticket}: shipment AWB {awb} is taking longer than expected. "
+                        "We are following up with {courier} and will update you.",
+    "received": "We have received your {asset} for ticket {ticket}. Diagnosis will start now.",
+    "diagnosed": "Ticket {ticket}: diagnosis done - {note}. Cover: {coverage}.",
+    "quote_sent": "Ticket {ticket}: this repair is not under cover. Estimate {amount} incl. GST. "
+                  "Reply APPROVE {ticket} to go ahead or DECLINE {ticket} to get it back unrepaired.",
+    "sent_to_oem": "Ticket {ticket}: device sent to the manufacturer service centre. RMA ref {oem_rma}.",
+    "repaired": "Ticket {ticket}: repair completed. We will dispatch it back to you shortly.",
+    "replaced": "Ticket {ticket}: a replacement unit has been issued, new serial {new_serial}. "
+                "Your remaining warranty carries over to it.",
+    "delivered": "Ticket {ticket}: delivered. Reply YES if you have received it, or NO if not.",
+    "closed": "Ticket {ticket} is closed. How did we do? Reply with a rating from 1 to 5.",
+    "warranty_expiring": "Cover for your {asset} (serial {serial}) ends on {end_date}, in {days} days. "
+                         "Extend it with {plan} for {price}. Reply RENEW {serial} and we will arrange it.",
+    "health_alert": "Health alert on your {asset}: {problem}. "
+                    "We have opened ticket {ticket} and will contact you.",
+    "status_changed": "Ticket {ticket} status: {status_label}.",
+    "staff_message": "Ticket {ticket}: {message}",
+}
+
+TEAM_TEMPLATES = {
+    "ticket_created": "New ticket {ticket} from {customer} via {channel}: {subject} ({asset}, cover: {coverage})",
+    "shipment_stuck": "Shipment stuck: AWB {awb} ({courier}) on ticket {ticket} has no scan for {hours} h. Last: {last_event}",
+    "awb_not_found": "AWB {awb} ({courier}) on ticket {ticket} has no tracking data {hours} h after booking - check the number.",
+    "shipment_delayed": "Shipment past expected date: AWB {awb} ({courier}), ticket {ticket}, expected {expected}.",
+    "delivery_failed": "Delivery problem on AWB {awb} ({courier}), ticket {ticket}: {status_label}. Reschedule with the customer.",
+    "delivery_not_received": "Customer says NOT received: AWB {awb}, ticket {ticket} ({customer}). Escalate with {courier}.",
+    "sla_risk": "SLA at risk: ticket {ticket} ({customer}) due {sla_due}, status {status}.",
+    "health_alert": "Health alert {asset} {serial} ({customer}): {problem}. Ticket {ticket}.",
+    "unknown_sender": "Message from unknown {channel} sender {address}: \"{text}\" - link them to a customer in the Inbox.",
+    "quote_approved": "Customer APPROVED quote on ticket {ticket} ({amount}).",
+    "quote_declined": "Customer DECLINED quote on ticket {ticket}.",
+    "renewal_interest": "{customer} wants to renew cover for {serial}. Call them back.",
+    "feedback": "Feedback on ticket {ticket}: {rating}/5 from {customer}.",
+}
+
+# Customer events that also go by email (documents, money).
+EMAIL_TOO = {"sale_registered", "quote_sent", "warranty_expiring"}
+
+
+def _sender(channel):
+    from ..channels import email, gchat, telegram, whatsapp
+
+    return {"whatsapp": whatsapp.send, "telegram": telegram.send, "email": email.send,
+            "google_chat": gchat.send}.get(channel)
+
+
+CHANNEL_FEATURE = {"telegram": "telegram", "google_chat": "google_chat"}
+
+
+def _deliver(channel, recipient, body, subject=None):
+    from ..licensing import has_feature
+
+    if channel in CHANNEL_FEATURE and not has_feature(CHANNEL_FEATURE[channel]):
+        return "skipped", f"{channel} is not included in this licence edition"
+    send = _sender(channel)
+    if not send:
+        return "skipped", f"No sender for channel {channel}"
+    try:
+        return send(recipient, body, subject=subject)
+    except Exception as exc:  # network or API error - logged, never raised into the request
+        return "failed", str(exc)[:500]
+
+
+def _record_and_send(event, channel, recipient, body, audience, customer_id=None, ticket_id=None,
+                     dedupe_key=None, subject=None):
+    if dedupe_key and one("SELECT id FROM notifications WHERE dedupe_key = ?", (dedupe_key,)):
+        return None
+    nid = run(
+        "INSERT INTO notifications(event, dedupe_key, customer_id, ticket_id, audience, channel, recipient, body, created_at)"
+        " VALUES(?,?,?,?,?,?,?,?,?)",
+        (event, dedupe_key, customer_id, ticket_id, audience, channel, recipient, body, now_s()),
+    )
+    status, error = _deliver(channel, recipient, body, subject)
+    run("UPDATE notifications SET status = ?, error = ?, sent_at = ? WHERE id = ?",
+        (status, error, now_s() if status in ("sent", "dry_run") else None, nid))
+    if audience == "customer":
+        run("INSERT INTO messages(channel, direction, address, customer_id, ticket_id, body, handled, created_at)"
+            " VALUES(?,?,?,?,?,?,1,?)", (channel, "out", recipient or "-", customer_id, ticket_id, body, now_s()))
+    return nid
+
+
+def render(templates, event, ctx):
+    ctx = _Safe(ctx or {})
+    from ..branding import company_name
+
+    ctx.setdefault("company", company_name())
+    return templates.get(event, "{event}: {ticket}").format_map(_Safe(ctx, event=event))
+
+
+def customer_event(customer_id, event, ctx=None, ticket_id=None, dedupe_key=None):
+    """Notify a customer on their preferred channel (falls back to any channel we can reach)."""
+    customer = A.get_customer(customer_id) if customer_id else None
+    if not customer:
+        return []
+    body = render(CUSTOMER_TEMPLATES, event, ctx)
+    channels = [customer["preferred_channel"]] + [c for c in ("whatsapp", "telegram", "email")
+                                                    if c != customer["preferred_channel"]]
+    sent, used = [], None
+    for ch in channels:
+        addr = A.customer_address(customer, ch)
+        if addr:
+            key = f"{dedupe_key}:{ch}" if dedupe_key else None
+            sent.append(_record_and_send(event, ch, addr, body, "customer", customer_id, ticket_id, key,
+                                         subject=f"{_brand()}: {event.replace('_', ' ')}"))
+            used = ch
+            break
+    if event in EMAIL_TOO and customer["email"] and used != "email":
+        key = f"{dedupe_key}:email" if dedupe_key else None
+        sent.append(_record_and_send(event, "email", customer["email"], body, "customer", customer_id, ticket_id, key,
+                                     subject=f"{_brand()}: {event.replace('_', ' ')}"))
+    return [s for s in sent if s]
+
+
+def team_event(event, ctx=None, ticket_id=None, dedupe_key=None):
+    body = render(TEAM_TEMPLATES, event, ctx)
+    out = [_record_and_send(event, "google_chat", "team-space", body, "team", None, ticket_id,
+                            f"{dedupe_key}:gchat" if dedupe_key else None)]
+    team_email = current_app.config.get("TEAM_EMAIL")
+    if team_email:
+        out.append(_record_and_send(event, "email", team_email, body, "team", None, ticket_id,
+                                    f"{dedupe_key}:email" if dedupe_key else None, subject=f"[Alert] {event}"))
+    return [o for o in out if o]
+
+
+def _brand():
+    from ..branding import company_name
+
+    return company_name()
+
+
+def retry_failed(max_attempts=5):
+    """Re-send messages that failed, e.g. while an offline site had no internet. Oldest first."""
+    from ..db import all_
+
+    done = 0
+    for n in all_("SELECT * FROM notifications WHERE status IN ('failed', 'queued') AND attempts < ?"
+                  " ORDER BY id LIMIT 100", (max_attempts,)):
+        status, error = _deliver(n["channel"], n["recipient"], n["body"], subject=f"{_brand()}: {n['event']}")
+        run("UPDATE notifications SET status = ?, error = ?, attempts = attempts + 1, sent_at = ? WHERE id = ?",
+            (status, error, now_s() if status in ("sent", "dry_run") else None, n["id"]))
+        done += status == "sent"
+    return done
+
+
+def reply(channel, address, text, customer_id=None, ticket_id=None):
+    """Direct reply inside a conversation (not deduplicated)."""
+    if channel in ("web", "google_chat", "staff"):  # answered in the HTTP response / shown on screen
+        run("INSERT INTO messages(channel, direction, address, customer_id, ticket_id, body, handled, created_at)"
+            " VALUES(?,?,?,?,?,?,1,?)", (channel, "out", address, customer_id, ticket_id, text, now_s()))
+        return None
+    return _record_and_send("reply", channel, address, text, "customer", customer_id, ticket_id)

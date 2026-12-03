@@ -1,0 +1,18 @@
+{% macro tbadge(status) -%}
+{%- set cls = {'new':'b-acc','awaiting_approval':'b-warn','declined':'b-warn','delivered':'b-good','closed':'b-good',
+               'cancelled':'','repaired':'b-good','replaced':'b-good'}.get(status, '') -%}
+<span class="badge {{ cls }}">{{ STATUS_LABELS.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro sbadge(status) -%}
+{%- set cls = {'delivered':'b-good','out_for_delivery':'b-acc','failed_attempt':'b-bad','rto':'b-bad',
+               'exception':'b-bad','booked':''}.get(status, 'b-warn') -%}
+<span class="badge {{ cls }}">{{ SHIP_STATUSES.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro cov(c) -%}
+{%- set cls = {'chargeable':'b-warn','unknown':''}.get(c, 'b-good') -%}
+<span class="badge {{ cls }}">{{ COVERAGE_LABELS.get(c, c) }}</span>
+{%- endmacro %}
+
+{% macro chan(c) -%}<span class="badge">{{ {'whatsapp':'WhatsApp','telegram':'Telegram','email':'Email','google_chat':'Google Chat','web':'Web form','health':'Health agent','staff':'Staff','sms':'SMS'}.get(c, c) }}</span>{%- endmacro %}

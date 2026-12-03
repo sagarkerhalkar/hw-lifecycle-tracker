@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "_macros.html" import sbadge with context %}
+{% block title %}Shipments{% endblock %}
+{% block content %}
+<h1>Shipments</h1><p class="sub">Every courier movement, tracked by AWB - with or without the courier's API.</p>
+<div class="panel">
+  <table><tr><th>AWB</th><th>Courier</th><th>Ticket</th><th>Direction</th><th>Status</th><th>Last update</th><th>Update manually</th></tr>
+  {% for s in rows %}<tr>
+    <td><a href="{{ base_url }}/track/{{ s.awb }}" target="_blank">{{ s.awb }}</a><br><span class="muted" style="font-size:12px">via {{ s.tracking_source }}</span></td>
+    <td>{{ courier_name(s.courier) }}</td><td>{% if s.ticket %}<a href="{{ url_for('ui.ticket', tid=s.ticket_id) }}">{{ s.ticket }}</a>{% endif %}</td>
+    <td>{{ s.direction }}</td><td>{{ sbadge(s.status) }}</td><td>{{ s.last_event or '' }}<br><span class="muted">{{ (s.last_event_at or '')[:16] }}</span></td>
+    <td><form method="post" action="{{ url_for('ui.shipment_action', sid=s.id) }}" class="row" style="min-width:260px">
+        <div><select name="status"><option value="">-</option>{% for k, v in SHIP_STATUSES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div style="flex:0"><button class="small">Set</button></div>
+        <div style="flex:0"><button class="small secondary" name="action" value="refresh">Check now</button></div></form></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No shipments.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

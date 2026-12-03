@@ -1,0 +1,17 @@
+services:
+  hwtrack:
+    build: .
+    image: hwtrack:latest
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HWTRACK_DATA_DIR: /data
+    volumes:
+      - hwtrack-data:/data
+
+volumes:
+  hwtrack-data:

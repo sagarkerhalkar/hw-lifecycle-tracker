@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}
+<title>Support · {{ company }}</title></head>
+<body><div class="public">
+  <div class="panel">
+    {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}" style="max-height:48px;margin-bottom:8px">{% endif %}
+    <h1>{{ company }} - hardware support</h1>
+    <p class="sub">{% if brand.support_phone %}Call {{ brand.support_phone }} or tell us here. {% endif %}Tell us what is wrong. You will get a ticket number and live updates on WhatsApp or email.</p>
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    {% if reply %}<div class="flash" style="white-space:pre-line">{{ reply }}</div>{% endif %}
+    <form method="post">
+      <label>Your name</label><input name="name">
+      <div class="row"><div><label>Mobile (WhatsApp)</label><input name="phone"></div><div><label>or Email</label><input name="email" type="email"></div></div>
+      <label>Device serial number (sticker under the device / on the box)</label><input name="serial">
+      <label>What is the problem?</label><textarea name="problem" required></textarea>
+      <p><button>Send</button></p>
+    </form>
+  </div>
+</div></body></html>

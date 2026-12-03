@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Branding{% endblock %}
+{% block content %}
+<h1>Branding</h1><p class="sub">Your name, logo and colours on every screen, invoice, tracking page, support form and customer message.</p>
+<form method="post" enctype="multipart/form-data">
+<div class="grid g2">
+  <div class="panel"><h2>Identity</h2>
+    {% for key, f in fields.items() if not key.endswith('_color') %}
+      <label>{{ f[0] }}</label>
+      {% if key == 'invoice_footer' or key == 'company_address' %}<textarea name="{{ key }}">{{ brand[key] }}</textarea>
+      {% else %}<input name="{{ key }}" value="{{ brand[key] }}">{% endif %}
+    {% endfor %}
+  </div>
+  <div>
+    <div class="panel"><h2>Look</h2>
+      <label>Logo (PNG, JPG, SVG or WEBP)</label>
+      {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="logo" style="max-height:60px;display:block;margin-bottom:8px">{% endif %}
+      <input type="file" name="logo" accept="image/*">
+      <div class="row">
+        <div><label>Main colour</label><input type="color" name="brand_color" value="{{ brand.brand_color }}" style="height:40px"></div>
+        <div><label>Sidebar colour</label><input type="color" name="brand_sidebar_color" value="{{ brand.brand_sidebar_color }}" style="height:40px"></div>
+      </div>
+    </div>
+    <div class="panel"><h2>White-label</h2>
+      <label style="color:var(--ink)"><input type="checkbox" name="hide_powered_by" value="1" style="width:auto" {{ 'checked' if brand.hide_powered_by }} {{ '' if can_white_label else 'disabled' }}>
+        Hide "Powered by HW Lifecycle Tracker"</label>
+      {% if not can_white_label %}<p class="muted">Needs a licence with the white-label option.</p>{% endif %}
+    </div>
+    <p><button>Save branding</button></p>
+  </div>
+</div>
+</form>
+{% endblock %}

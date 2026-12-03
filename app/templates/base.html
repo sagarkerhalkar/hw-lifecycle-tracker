@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  {% include "_head.html" %}
+  <title>{% block title %}{{ brand.brand_product_name }}{% endblock %} · {{ company }}</title>
+</head>
+<body>
+<div class="layout">
+  <nav class="side">
+    {% if brand.has_logo %}<img class="brand-logo" src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}">{% endif %}
+    <div class="brand">{{ company }}<div style="font-weight:400;font-size:12px;color:#94a3b8">{{ brand.brand_product_name }}</div></div>
+    {% set ep = request.endpoint or '' %}
+    <a href="{{ url_for('ui.dashboard') }}" class="{{ 'active' if ep == 'ui.dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('ui.inbox') }}" class="{{ 'active' if ep == 'ui.inbox' }}">Inbox (all channels)</a>
+    <a href="{{ url_for('ui.tickets_list') }}" class="{{ 'active' if ep.startswith('ui.ticket') }}">Tickets</a>
+    <a href="{{ url_for('ui.shipments') }}" class="{{ 'active' if ep == 'ui.shipments' }}">Shipments</a>
+    <div class="sep"></div>
+    <a href="{{ url_for('ui.invoices') }}" class="{{ 'active' if ep.startswith('ui.invoice') }}">Invoices</a>
+    <a href="{{ url_for('ui.assets_list') }}" class="{{ 'active' if ep.startswith('ui.asset') }}">Assets</a>
+    <a href="{{ url_for('ui.customers') }}" class="{{ 'active' if ep.startswith('ui.customer') }}">Customers</a>
+    <a href="{{ url_for('ui.contracts') }}" class="{{ 'active' if ep == 'ui.contracts' }}">Warranty &amp; AMC</a>
+    <div class="sep"></div>
+    <a href="{{ url_for('ui.notifications') }}" class="{{ 'active' if ep == 'ui.notifications' }}">Notification log</a>
+    <a href="{{ url_for('ui.settings') }}" class="{{ 'active' if ep == 'ui.settings' }}">Channels &amp; setup</a>
+    <a href="{{ url_for('ui.branding_page') }}" class="{{ 'active' if ep == 'ui.branding_page' }}">Branding</a>
+    <a href="{{ url_for('ui.license_page') }}" class="{{ 'active' if ep == 'ui.license_page' }}">Licence <span class="badge" style="font-size:10.5px">{{ lic.label }}</span></a>
+    <a href="{{ url_for('ui.logout') }}">Log out</a>
+    <div class="ver">v{{ version }}</div>
+  </nav>
+  <main>
+    {% if lic.state not in ('licensed', 'trial') or (lic.days_left is not none and lic.days_left <= 7 and lic.state == 'trial') %}
+      <div class="lic-banner">{{ lic.message }} · <a href="{{ url_for('ui.license_page') }}">Licence</a></div>{% endif %}
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+    {% if show_powered_by %}<div class="powered">Powered by HW Lifecycle Tracker v{{ version }}</div>{% endif %}
+  </main>
+</div>
+</body>
+</html>

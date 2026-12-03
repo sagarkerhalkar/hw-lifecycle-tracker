@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Channels & setup{% endblock %}
+{% block content %}
+<h1>Channels &amp; setup</h1><p class="sub">Set credentials as environment variables (see <code>.env.example</code>). Until a channel is configured, messages are logged as dry runs so you can test everything.</p>
+<div class="panel">
+  <table><tr><th>Channel</th><th>Status</th><th>URL to give the provider</th><th>How</th></tr>
+  {% for name, ok, url, how in channels %}<tr><td><b>{{ name }}</b></td><td><span class="badge {{ 'b-good' if ok else 'b-warn' }}">{{ 'configured' if ok else 'not set' }}</span></td>
+    <td><code style="font-size:12px">{{ url }}</code></td><td class="muted">{{ how }}</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

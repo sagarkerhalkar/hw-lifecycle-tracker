@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}
+<title>Log in · HW Lifecycle Tracker</title></head>
+<body><div class="public" style="max-width:380px">
+  <div class="panel">
+    {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}" style="max-height:48px;margin-bottom:8px">{% endif %}
+    <h1>{{ brand.brand_product_name }}</h1>
+    <p class="sub">{{ company }} staff login</p>
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    <form method="post">
+      <label>User</label><input name="user" autofocus>
+      <label>Password</label><input name="password" type="password">
+      <p><button>Log in</button></p>
+    </form>
+  </div>
+</div></body></html>

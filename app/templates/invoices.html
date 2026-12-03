@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<div class="row" style="align-items:center">
+  <div><h1>Invoices</h1><p class="sub">Make invoices here by hand, or import them from your accounting software. Either way, serials become assets with warranty.</p></div>
+  <div style="flex:0;white-space:nowrap"><a class="btn" href="{{ url_for('ui.invoice_new') }}">+ New invoice</a>
+    <a class="btn secondary" href="{{ url_for('ui.invoices_export') }}">Export CSV for Tally</a></div>
+</div>
+{% if missing %}
+<div class="panel"><h2>Sold without serial numbers ({{ missing|length }})</h2>
+  <p class="muted">These lines came in without serials, so no asset or warranty exists yet. Scan or type them in.</p>
+  <table><tr><th>Invoice</th><th>Customer</th><th>Item</th><th>Qty</th><th>Serials (space or new line separated)</th></tr>
+  {% for l in missing %}<tr><td>{{ l.number }}<br><span class="muted">{{ l.invoice_date }}</span></td><td>{{ l.customer }}</td><td>{{ l.description }}</td><td>{{ l.qty|int }}</td>
+    <td><form method="post" action="{{ url_for('ui.assign_serials', lid=l.id) }}" class="row"><div><input name="serials" placeholder="SN..."></div><div style="flex:0"><button class="small">Save</button></div></form></td></tr>{% endfor %}
+  </table></div>
+{% endif %}
+<div class="panel">
+  <table><tr><th>Number</th><th>Date</th><th>Customer</th><th>Type</th><th>Source</th><th>Total</th><th>Status</th></tr>
+  {% for i in rows %}<tr><td><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a></td><td>{{ i.invoice_date }}</td><td>{{ i.customer }}</td>
+    <td>{{ i.kind }}</td><td><span class="badge">{{ i.source }}</span></td><td>{{ i.total|money }}</td><td><span class="badge {{ 'b-bad' if i.status == 'cancelled' else 'b-good' }}">{{ i.status }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No invoices yet.</td></tr>{% endfor %}</table>
+</div>
+<div class="panel"><h2>Import from accounting (CSV)</h2>
+  <p class="muted">Export sales from Tally / Busy / Zoho as CSV in this layout (<a href="{{ url_for('ui.invoice_template') }}">download template</a>). Re-importing the same invoice number is safely skipped.</p>
+  <form method="post" action="{{ url_for('ui.invoices_import') }}" enctype="multipart/form-data" class="row">
+    <div><input type="file" name="file" accept=".csv"></div>
+    <div><select name="source"><option value="tally">Tally</option><option value="busy">Busy</option><option value="zoho">Zoho</option><option value="csv">Other</option></select></div>
+    <div style="flex:0"><button>Import</button></div></form>
+</div>
+{% endblock %}

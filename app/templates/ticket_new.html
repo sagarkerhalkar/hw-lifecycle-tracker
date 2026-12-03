@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New ticket{% endblock %}
+{% block content %}
+<h1>New ticket</h1><p class="sub">For walk-ins and phone calls. Messages from WhatsApp, Telegram, email and the web form create tickets automatically.</p>
+<div class="panel" style="max-width:720px">
+<form method="post">
+  <div class="row"><div><label>Serial number (fills customer and checks warranty)</label><input name="serial" value="{{ serial }}"></div>
+    <div><label>or Customer</label><select name="customer_id"><option value="">-</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div></div>
+  <label>Problem (short)</label><input name="subject" required>
+  <label>Details</label><textarea name="description"></textarea>
+  <div class="row"><div><label>Type</label><select name="type"><option>repair</option><option>replacement</option><option>install</option><option>query</option></select></div>
+    <div><label>Priority</label><select name="priority"><option>normal</option><option>high</option><option>low</option></select></div>
+    <div><label>Came in by</label><select name="channel"><option value="staff">Walk-in / staff</option><option value="phone">Phone call</option></select></div></div>
+  <p><button>Create ticket</button></p>
+</form></div>
+{% endblock %}

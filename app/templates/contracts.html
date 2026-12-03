@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Warranty & AMC{% endblock %}
+{% block content %}
+<h1>Extended warranty &amp; AMC</h1><p class="sub">Sell plans as invoice lines; cover is added to each serial automatically and renewal reminders go out before expiry.</p>
+<div class="grid g2">
+  <div class="panel"><h2>Contracts</h2>
+    <table><tr><th>Customer</th><th>Plan</th><th>Devices</th><th>Period</th><th>Status</th></tr>
+    {% for k in rows %}<tr><td><a href="{{ url_for('ui.customer', cid=k.customer_id) }}">{{ k.customer }}</a></td><td>{{ k.plan }} <span class="badge">{{ k.kind }}</span></td><td>{{ k.n }}</td>
+      <td>{{ k.start_date }} to {{ k.end_date }}</td><td><span class="badge {{ 'b-good' if k.status == 'active' and k.end_date >= today else 'b-bad' }}">{{ k.status }}</span></td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No contracts yet.</td></tr>{% endfor %}</table></div>
+  <div>
+    <div class="panel"><h2>Plans</h2>
+      <table><tr><th>Plan</th><th>Type</th><th>Months</th><th>Price</th><th>SLA</th></tr>
+      {% for p in plans %}<tr><td>{{ p.name }}<br><span class="muted">{{ p.coverage or '' }}</span></td><td>{{ p.kind }}</td><td>{{ p.months }}</td><td>{{ p.price|money }}</td><td>{{ p.sla_hours ~ ' h' if p.sla_hours else '-' }}</td></tr>{% endfor %}</table></div>
+    <div class="panel"><h2>Add plan</h2>
+      <form method="post"><input type="hidden" name="action" value="plan">
+        <label>Name</label><input name="name" required placeholder="Extended warranty 1 year - onsite">
+        <div class="row"><div><label>Type</label><select name="kind"><option value="extended">Extended warranty</option><option value="amc">AMC</option></select></div>
+          <div><label>Months</label><input name="months" type="number" value="12"></div><div><label>Price</label><input name="price" type="number" step="0.01"></div><div><label>Response SLA (h)</label><input name="sla_hours" type="number"></div></div>
+        <label>Coverage</label><input name="coverage" placeholder="Parts + labour, onsite, no accidental damage">
+        <p><button>Add plan</button></p></form></div>
+  </div>
+</div>
+{% endblock %}

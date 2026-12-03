@@ -1,0 +1,15 @@
+[Unit]
+Description=HW Lifecycle Tracker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@ROOT@
+ExecStart=@ROOT@/.venv/bin/python @ROOT@/run.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

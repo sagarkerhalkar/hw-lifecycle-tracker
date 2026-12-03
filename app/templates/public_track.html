@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}
+<title>Track {{ s.awb }} · {{ company }}</title></head>
+<body><div class="public">
+  <div class="panel">
+    {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}" style="max-height:48px;margin-bottom:8px">{% endif %}
+    <p class="muted">{{ company }} · shipment tracking</p>
+    <h1>AWB {{ s.awb }}</h1>
+    <p class="sub">{{ courier }}{% if t %} · ticket {{ t.number }}{% endif %}{% if s.expected_date %} · expected by {{ s.expected_date }}{% endif %}</p>
+    {% set order = ['booked','picked_up','in_transit','out_for_delivery','delivered'] %}
+    <div class="steps">{% for st in order %}<span class="{{ 'on' if st == s.status }}">{{ statuses[st] }}</span>{% endfor %}
+      {% if s.status not in order %}<span class="on" style="background:#c4320a">{{ statuses[s.status] }}</span>{% endif %}</div>
+    <ul class="timeline">{% for e in events %}<li><div class="meta">{{ e.event_time[:16] }}{% if e.location %} · {{ e.location }}{% endif %}</div><b>{{ statuses.get(e.status, e.status) }}</b> {{ e.description or '' }}</li>{% endfor %}</ul>
+  </div>
+</div></body></html>

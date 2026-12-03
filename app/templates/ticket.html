@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov, sbadge with context %}
+{% block title %}{{ t.number }}{% endblock %}
+{% block content %}
+<h1>{{ t.number }} · {{ t.subject }}</h1>
+<p class="sub">{{ tbadge(t.status) }} {{ cov(t.coverage) }} {{ chan(t.channel) }} · {{ t.type }} · SLA due {{ (t.sla_due or '')[:16] }}</p>
+{% set flow = ['new','pickup_scheduled','in_transit','received','diagnosed','repaired','return_shipped','delivered','closed'] %}
+<div class="steps">{% for s in flow %}<span class="{{ 'on' if s == t.status }}">{{ STATUS_LABELS[s] }}</span>{% endfor %}
+  {% if t.status not in flow %}<span class="on" style="background:#b54708">Now: {{ STATUS_LABELS[t.status] }}</span>{% endif %}</div>
+<div class="grid g2">
+  <div>
+    <div class="panel"><h2>Device &amp; customer</h2>
+      <div class="kv">
+        <div>Customer</div><div>{% if c %}<a href="{{ url_for('ui.customer', cid=c.id) }}">{{ c.name }}</a> · prefers {{ chan(c.preferred_channel) }}{% else %}-{% endif %}</div>
+        <div>Device</div><div>{% if a %}<a href="{{ url_for('ui.asset', aid=a.id) }}">{{ a.brand }} {{ a.model }} · {{ a.serial }}</a>{% else %}
+          <form method="post" class="row"><input type="hidden" name="action" value="link_asset"><div><input name="serial" placeholder="Serial number"></div><div style="flex:0"><button class="small">Link</button></div></form>{% endif %}</div>
+        <div>Quote</div><div>{{ t.quote_amount|money if t.quote_amount else '-' }}</div>
+        <div>OEM RMA</div><div>{{ t.oem_rma or '-' }}</div>
+        <div>Details</div><div>{{ t.description or '-' }}</div>
+      </div>
+    </div>
+    {% if next_statuses %}
+    <div class="panel"><h2>Move to next step <span class="muted">(customer is notified)</span></h2>
+      <form method="post"><input type="hidden" name="action" value="status">
+        <div class="row"><div><label>New status</label><select name="status" id="st" onchange="showExtra()">{% for s in next_statuses %}<option value="{{ s }}">{{ STATUS_LABELS[s] }}</option>{% endfor %}</select></div>
+          <div id="x-quote" style="display:none"><label>Quote amount incl. GST</label><input name="quote_amount" type="number" step="0.01"></div>
+          <div id="x-rma" style="display:none"><label>OEM RMA / case no.</label><input name="oem_rma"></div>
+          <div id="x-serial" style="display:none"><label>New unit serial</label><input name="new_serial"></div></div>
+        <label>Note (sent to customer for 'Diagnosed')</label><input name="note">
+        <p><button>Update status</button></p></form>
+    </div>{% endif %}
+    <div class="panel"><h2>Courier shipments</h2>
+      <table>{% for s in shipments %}<tr><td>{{ s.direction }}</td><td><b>{{ s.awb }}</b><br><span class="muted">{{ courier_name(s.courier) }}</span></td><td>{{ sbadge(s.status) }}<br><span class="muted">{{ s.last_event or '' }}</span></td>
+        <td style="font-size:12px"><a href="{{ base_url }}/track/{{ s.awb }}" target="_blank">customer link</a><br><a href="{{ base_url }}/u/{{ s.update_token }}" target="_blank">partner update link</a></td></tr>
+      {% else %}<tr><td class="muted">No shipments yet.</td></tr>{% endfor %}</table>
+      {% set ocr = session.get('ocr') if session.get('ocr') and session.get('ocr').tid == t.id else {} %}
+      <form method="post" style="margin-top:12px"><input type="hidden" name="action" value="shipment">
+        <div class="row"><div><label>Direction</label><select name="direction"><option value="pickup">Pickup from customer</option><option value="return">Return to customer</option><option value="to_oem">To manufacturer</option><option value="from_oem">From manufacturer</option></select></div>
+          <div><label>AWB / docket no.</label><input name="awb" value="{{ ocr.get('awb', '') }}" required></div>
+          <div><label>Courier</label><select name="courier"><option value="">Auto-detect from AWB</option>{% for slug, info in couriers.items() %}<option value="{{ slug }}" {{ 'selected' if ocr.get('courier') == slug }}>{{ info[0] }}</option>{% endfor %}</select></div></div>
+        <div class="row"><div><label>Expected delivery</label><input type="date" name="expected_date"></div>
+          <div><label>Tracking</label><select name="tracking_source"><option value="auto">Automatic (API / aggregator)</option><option value="manual">Manual only (partner link + customer confirm)</option></select></div>
+          <div style="flex:0"><button>Add shipment</button></div></div>
+      </form>
+      <form method="post" action="{{ url_for('ui.ticket_receipt', tid=t.id) }}" enctype="multipart/form-data" class="row" style="margin-top:8px">
+        <div><label>No AWB typed? Upload a photo of the courier receipt</label><input type="file" name="photo" accept="image/*" capture="environment"></div>
+        <div style="flex:0"><button class="secondary">Read receipt</button></div></form>
+    </div>
+    <div class="panel"><h2>Billing</h2>
+      {% for i in invoices %}<p><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a> {{ i.total|money }}</p>{% endfor %}
+      <form method="post" class="row"><input type="hidden" name="action" value="invoice">
+        <div><label>Charge (excl. GST)</label><input name="amount" type="number" step="0.01" required></div>
+        <div><label>Description</label><input name="description" placeholder="Repair charges"></div>
+        <div><label>GST %</label><input name="gst" value="18"></div><div style="flex:0"><button class="secondary">Create service invoice</button></div></form>
+    </div>
+  </div>
+  <div>
+    <div class="panel"><h2>Conversation &amp; history</h2>
+      <ul class="timeline">{% for i in timeline %}
+        <li class="{{ i.direction if i.kind == 'message' else '' }}"><div class="meta">{{ i.at[:16] }} · {% if i.kind == 'message' %}{{ chan(i.channel) }} {{ 'from' if i.direction == 'in' else 'to' }} {{ i.actor }}{% else %}{{ i.actor }}{% if i.status %} · {{ STATUS_LABELS.get(i.status, i.status) }}{% endif %}{% endif %}</div>
+          {{ i.text or '' }}{% if i.media %} <span class="badge">attachment</span>{% endif %}</li>
+      {% endfor %}</ul>
+      <form method="post"><input type="hidden" name="action" value="reply"><label>Reply to customer (goes out on the channel they last used)</label>
+        <textarea name="message" required></textarea><p><button>Send reply</button></p></form>
+      <form method="post"><input type="hidden" name="action" value="note"><label>Internal note</label><input name="note" required><p><button class="secondary">Add note</button></p></form>
+    </div>
+  </div>
+</div>
+<script>
+function showExtra() {
+  const v = document.getElementById('st').value;
+  document.getElementById('x-quote').style.display = v === 'awaiting_approval' ? '' : 'none';
+  document.getElementById('x-rma').style.display = v === 'sent_to_oem' ? '' : 'none';
+  document.getElementById('x-serial').style.display = v === 'replaced' ? '' : 'none';
+}
+if (document.getElementById('st')) showExtra();
+</script>
+{% endblock %}

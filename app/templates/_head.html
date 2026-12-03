@@ -1,0 +1,9 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="{{ brand.brand_color }}">
+<link rel="manifest" href="{{ url_for('hooks.manifest') }}">
+<link rel="icon" href="{{ url_for('hooks.brand_logo') if brand.has_logo else url_for('static', filename='icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>:root { --accent: {{ brand.brand_color }}; --side: {{ brand.brand_sidebar_color }}; }</style>
+<script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(() => {}); }</script>

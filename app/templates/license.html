@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Licence{% endblock %}
+{% block content %}
+<h1>Licence</h1><p class="sub">Keys are checked on this computer, so the software keeps working without internet.</p>
+<div class="grid g2">
+  <div class="panel"><h2>This installation</h2>
+    <div class="kv">
+      <div>Status</div><div><span class="badge {{ 'b-good' if lic.state == 'licensed' else ('b-acc' if lic.state == 'trial' else 'b-bad') }}">{{ lic.label }}</span> {{ lic.message }}</div>
+      <div>Licensed to</div><div>{{ lic.licensee or '-' }}</div>
+      {% if lic.license_id %}<div>Licence ID</div><div>{{ lic.license_id }}</div>{% endif %}
+      <div>Expires</div><div>{{ lic.expires or 'Never (perpetual)' }}</div>
+      {% if lic.support_until %}<div>Support &amp; updates until</div><div>{{ lic.support_until }}</div>{% endif %}
+      <div>Assets used</div><div>{{ n_assets }}{% if lic.max_assets %} of {{ lic.max_assets }}{% else %} (no limit){% endif %}</div>
+      <div>Features</div><div>{% for f in lic.features %}<span class="badge" style="margin:0 3px 3px 0">{{ f.replace('_',' ') }}</span>{% endfor %}</div>
+      <div>Machine ID</div><div><code>{{ lic.machine_id }}</code> <span class="muted">(send this to your vendor for a machine-bound key)</span></div>
+    </div>
+  </div>
+  <div class="panel"><h2>Enter licence key</h2>
+    <form method="post"><textarea name="key" placeholder="HWT1...." style="min-height:120px;font-family:monospace;font-size:12px"></textarea>
+      <p><button>Activate</button></p></form>
+    <p class="muted">No internet needed. If your vendor runs a licence server, the app also checks it occasionally for revoked keys and keeps working if it cannot reach it.</p>
+  </div>
+</div>
+<div class="panel"><h2>Editions</h2>
+  <table><tr><th>Edition</th><th>Assets</th><th>Staff users</th><th>Includes</th></tr>
+  {% for key, e in editions.items() %}<tr><td><b>{{ e.label }}</b></td><td>{{ e.max_assets or 'Unlimited' }}</td><td>{{ e.max_users or 'Unlimited' }}</td>
+    <td>{{ 'Everything, including white-label' if '*' in e.features else e.features|join(', ')|replace('_',' ') }}</td></tr>{% endfor %}</table>
+  <p class="muted">White-label (your brand, no "Powered by") can be added to any edition.</p>
+</div>
+{% endblock %}

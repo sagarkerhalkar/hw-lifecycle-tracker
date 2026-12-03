@@ -1,0 +1,12 @@
+.git
+.venv
+venv
+instance
+data
+dist
+build
+wheels
+.env
+__pycache__
+.pytest_cache
+docs/screenshots
