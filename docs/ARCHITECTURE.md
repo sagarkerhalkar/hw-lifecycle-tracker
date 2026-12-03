@@ -14,10 +14,12 @@ hw-lifecycle-tracker/
 │   ├── db.py                   SQLite connection per request + tiny query helpers
 │   ├── util.py                 dates, Indian financial year, numbering, phone normalisation
 │   ├── seed.py                 demo data
-│   ├── licensing.py            signed licence keys, editions, limits, trial, machine ID, revocation check
+│   ├── licensing.py            per-server licences: signed keys + activation codes, online/offline activation, trial
 │   ├── branding.py             white-label: name, logo, colours, contacts per dealer
 │   ├── services/               business logic - no HTTP in here
-│   │   ├── assets.py           customers, channel identities, products, assets, warranties, replacement
+│   │   ├── assets.py           customers, identities, products, assets, stock, tags, lots, parts inside devices,
+│   │   │                       part replacement, warranty cover (incl. part -> device fallback)
+│   │   ├── serials.py          serials from photos (QR + OCR), PDFs, Excel/CSV distributor lists; Code 128 + QR labels
 │   │   ├── invoicing.py        manual invoices, plan lines -> contracts, CSV / Zoho import, CSV export
 │   │   ├── tickets.py          ticket status workflow, quotes, service invoices, timeline
 │   │   ├── shipping.py         shipments, courier detection, tracking providers, alerts, receipt OCR
@@ -35,12 +37,14 @@ hw-lifecycle-tracker/
 │   │   ├── webhooks.py         public: channel webhooks, support form, tracking page, partner link
 │   │   └── api.py              JSON API with X-API-Key (health, invoice import, messages)
 │   ├── templates/              Jinja pages
-│   └── static/style.css
+│   └── static/                 style.css, scan.js (photo upload + live camera barcode scan), sw.js, icons
 ├── run.py                      cross-platform launcher: Waitress server + built-in scheduler
-├── tools/license_tool.py       vendor CLI: keygen, issue, verify licence keys
+├── tools/license_tool.py       vendor CLI: keygen, issue, activate (offline), list, reset, verify
+├── tools/license_server.py     optional vendor licence server: online activation, server moves, revocation
 ├── install/                    install.sh (Linux/macOS/Pi), install.ps1 (Windows), offline bundle builder, systemd unit
 ├── Dockerfile, docker-compose.yml
-├── .github/workflows/          tests on Windows/macOS/Linux; release builds (executables, offline bundle, Docker)
+├── .github/workflows/          ci.yml (lint, tests x6, e2e, Docker), cd.yml (image + staging), release.yml
+├── pyproject.toml              lint + test settings
 ├── tests/                      pytest suite (invoicing, intake, shipping, lifecycle, licensing, UI)
 └── docs/                       plan, architecture, intake, installation, licensing, chat history, screenshots
 ```
@@ -59,6 +63,7 @@ flowchart LR
         TK[tickets.py]
         SH[shipping.py]
         IV[invoicing.py]
+        SR[serials.py]
         AS[assets.py]
         NT[notify.py]
         HE[health.py]
@@ -78,6 +83,8 @@ flowchart LR
     TK --> AS & NT
     SH --> TK & NT
     IV --> AS & NT
+    UI --> SR
+    SR --> AS
     HE --> TK & NT
     JB --> SH & NT & EM
     NT --> WA & TG & GC & EM
@@ -114,15 +121,27 @@ erDiagram
     ASSETS ||--o{ HEALTH_READINGS : reports
     ASSETS ||--o{ TICKETS : "serviced in"
     ASSETS |o--o| ASSETS : "replaced by"
+    ASSETS ||--o{ PART_REPLACEMENTS : "device"
+    TICKETS ||--o{ PART_REPLACEMENTS : "done on"
     TICKETS ||--o{ TICKET_EVENTS : history
     TICKETS ||--o{ SHIPMENTS : moves
     SHIPMENTS ||--o{ SHIPMENT_EVENTS : tracking
     TICKETS ||--o{ MESSAGES : conversation
     TICKETS ||--o{ NOTIFICATIONS : sends
     ASSETS {
-        text serial UK
-        text status
-        int health_score
+        text serial UK "maker serial, AT- tag or LOT-"
+        text status "in_stock in_use replaced etc"
+        text kind "system component accessory lot"
+        text part_type "hdd ssd ram gpu etc"
+        int parent_asset_id "device it is fitted in"
+        int qty "lots only"
+        text serial_source "invoice scan photo stock tag service"
+    }
+    PART_REPLACEMENTS {
+        int old_asset_id
+        int new_asset_id
+        text source "stock oem_rma purchased customer"
+        text warranty_rule "inherit months parent"
     }
     WARRANTIES {
         text type "oem dealer extended amc"
@@ -150,6 +169,9 @@ erDiagram
         text intent
     }
 ```
+
+Parts are assets too: `parent_asset_id` links a disk / RAM / GPU to the device it is fitted in. See
+[HOW_IT_WORKS.md](HOW_IT_WORKS.md) for the hardware intake, serial capture, parts and warranty diagrams.
 
 ## Ticket status workflow
 

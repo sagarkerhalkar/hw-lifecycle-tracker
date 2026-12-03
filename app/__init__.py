@@ -7,7 +7,7 @@ from flask import Flask
 
 from . import db
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 def data_dir():

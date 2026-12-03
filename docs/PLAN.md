@@ -60,7 +60,7 @@ from invoice to disposal.
 |---|---|---|---|---|
 | 1 | Customer management (CRM) | Companies, contacts, GSTIN, preferred notification channel, SLA tier, every channel they use | 1 | Yes |
 | 2 | Product catalogue | Brand, model, category, default OEM warranty months | 1 | Yes |
-| 3 | Asset registry | One record per serial: invoice, customer, location, assigned user, status, full history | 1 | Yes (QR labels next) |
+| 3 | Asset registry | One record per serial: invoice, customer, location, user, status, full history; parts inside devices; stock; tags and lots | 1 | Yes |
 | 4 | Warranty engine | Starts OEM warranty on invoice date, tracks extended warranty and AMC, expiry alerts | 1 | Yes |
 | 5 | Invoicing + accounting sync | **Manual invoices in the app**, CSV import from Tally / Busy, Zoho Books webhook, CSV export back | 1 | Yes (live Tally connector next) |
 | 6 | Service tickets (RMA) | Repair / replacement, diagnosis, quote + approval, OEM RMA number, swap, SLA timer, closure | 2 | Yes |
@@ -301,9 +301,10 @@ rates, repeat-failure rate by model.
 
 The product is sold to other IT hardware dealers, so it is built as a commercial, rebrandable product:
 
-- **Licence keys** - digitally signed, checked offline on the buyer's machine; editions (Starter, Business,
-  Enterprise), asset limits, expiry or perpetual with support end date, optional machine binding, white-label option,
-  reseller name, 30-day trial, 15-day grace, optional online revocation. Vendor tool: `tools/license_tool.py`.
+- **Licences per server installation** - digitally signed keys plus an activation code tied to the dealer's server,
+  activated online or offline; editions (Starter, Business, Enterprise), servers / users / branches, expiry or
+  perpetual with support end date, white-label option, reseller name, 30-day trial, 15-day grace, server moves,
+  revocation. Devices and parts are never counted. Vendor tools: `tools/license_tool.py`, `tools/license_server.py`.
   Details: [LICENSING.md](LICENSING.md).
 - **White-label** - each dealer sets name, logo, colours, address, GSTIN, contacts and invoice terms; used on every
   screen, invoice, tracking page, support form, phone icon and customer message.
@@ -326,6 +327,16 @@ flowchart LR
 
 **Before selling:** make the repository private and sell compiled downloads, generate your vendor key pair, get an
 EULA reviewed by a lawyer, and sign the Windows / macOS executables.
+
+## 16. Serials, parts and small items (added after first build)
+
+- Serials captured once at **goods inward** from the distributor's list, then picked or scanned at sale; photos of
+  stickers / boxes / challans read automatically (QR + OCR); live camera scanning; tags for items without readable
+  serials; lots for cheap items.
+- **Parts inside devices** (HDD, SSD, RAM, GPU, PSU, battery...) with own or inherited warranty; part replacement
+  traced with source (stock, maker RMA, purchased, customer) and warranty rule (inherit, fresh, device's).
+- **Licensing per server installation** with online/offline activation; devices and parts unlimited.
+- Diagrams: [HOW_IT_WORKS.md](HOW_IT_WORKS.md). Pipeline: [CI_CD.md](CI_CD.md).
 
 ## What is built today
 

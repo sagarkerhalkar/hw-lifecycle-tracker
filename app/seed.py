@@ -65,6 +65,38 @@ def seed():
     # Health agent reports a failing disk -> automatic ticket
     health.ingest("DL5440A1", disk_health=62, battery_pct=88, cpu_temp=71, uptime_hours=410)
 
+    # Distributor stock received with serials (goods inward) - selling later is just a scan
+    ssd = A.get_or_create_product("Samsung", "980 1TB NVMe", "ssd", 60)
+    hdd = A.get_or_create_product("Seagate", "Barracuda 2TB", "hdd", 24)
+    A.receive_stock(ssd, ["S6B2NJ0R900001", "S6B2NJ0R900002", "S6B2NJ0R900003"], "Redington", "RD/24-25/7781")
+    A.receive_stock(hdd, ["ZA9999NEW1", "ZA9999NEW2"], "Ingram Micro", "IM/88123")
+
+    # Custom-built PC with its parts recorded at sale, plus accessories tracked by tag and cables by quantity
+    gamer = A.create_customer("Rohan Gaming Studio", "9890011223", "rohan@studio.example", None, "Baner, Pune")
+    mouse = A.get_or_create_product("Logitech", "MK270 combo", "keyboard", 12)
+    cable = A.get_or_create_product("Generic", "HDMI cable 1.5m", "cable", 6)
+    invoicing.create_invoice(gamer, [
+        {"brand": "Custom", "model": "Ryzen 7 workstation", "category": "desktop", "qty": 1, "unit_price": 98000,
+         "serials": "PCR7-0001", "warranty_months": 12,
+         "components": "ssd, Samsung 980 1TB NVMe, S6B2NJ0R123456, 60\nram, Kingston Fury 16GB DDR5, KF556C40-A1, 0\n"
+                       "ram, Kingston Fury 16GB DDR5, KF556C40-A2, 0\ngpu, NVIDIA RTX 4060, 1324567890123, 36\n"
+                       "psu, Corsair CV650, CV650-998877, 36"},
+        {"product_id": hdd, "qty": 1, "unit_price": 5500, "serials": "ZA1234XY", "parent_serial": "PCR7-0001"},
+        {"product_id": mouse, "qty": 2, "unit_price": 1300},
+        {"product_id": cable, "qty": 5, "unit_price": 180},
+    ], (d - timedelta(days=90)).isoformat())
+
+    # Disk failed -> ticket -> replaced from stock under warranty; trace kept on the PC
+    pc = A.get_asset_by_serial("PCR7-0001")
+    res = intake.process({"channel": "whatsapp", "address": "919890011223", "display_name": "Rohan",
+                          "text": "PCR7-0001 hard disk making clicking noise, files not opening", "media_ref": None,
+                          "external_id": "demo-wa-2"})
+    T.set_status(res["ticket_id"], "received", "Customer dropped the PC", "demo")
+    T.set_status(res["ticket_id"], "diagnosed", "Seagate 2TB failing (SMART errors) - under warranty", "demo")
+    A.replace_part(pc["id"], "ZA9999NEW1", "hdd", old_part_id=A.get_asset_by_serial("ZA1234XY")["id"],
+                   source="stock", warranty_rule="inherit", ticket_id=res["ticket_id"], actor="demo",
+                   note="Old disk sent to Seagate RMA")
+
     # A message from an unknown number
     intake.process({"channel": "telegram", "address": "777888999", "display_name": "Unknown user",
                     "text": "hello", "media_ref": None, "external_id": "demo-tg-1"})

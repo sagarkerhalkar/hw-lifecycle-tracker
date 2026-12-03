@@ -3,7 +3,7 @@ import hmac
 
 from flask import Blueprint, abort, current_app, jsonify, request, session
 
-from ..db import commit, one
+from ..db import commit
 from ..services import assets as A
 from ..services import health, intake, invoicing
 from ..services import tickets as T

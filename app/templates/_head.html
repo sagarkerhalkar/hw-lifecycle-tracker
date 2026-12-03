@@ -6,4 +6,5 @@
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <style>:root { --accent: {{ brand.brand_color }}; --side: {{ brand.brand_sidebar_color }}; }</style>
+<script src="{{ url_for('static', filename='scan.js') }}" defer></script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(() => {}); }</script>

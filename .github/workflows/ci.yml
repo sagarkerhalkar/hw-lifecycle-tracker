@@ -1,0 +1,93 @@
+name: CI
+# Every push and pull request: lint -> unit/integration tests on Windows, macOS, Linux -> end-to-end smoke -> Docker.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install (with optional photo / Excel / barcode support)
+        run: |
+          pip install -r requirements-dev.txt
+          pip install opencv-python-headless openpyxl pypdf Pillow
+      - name: Tests with coverage
+        run: python -m pytest --cov=app --cov-report=term-missing:skip-covered --cov-report=xml
+      - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  e2e:
+    # Start the real server like a customer would, then click through it over HTTP.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Start server with demo data
+        run: |
+          python run.py --seed --port 5000 --jobs-every 0 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:5000/login >/dev/null && break; sleep 1; done
+      - name: Log in and open every main page
+        run: |
+          curl -fs -c c.txt -b c.txt -d "user=admin&password=admin" http://127.0.0.1:5000/login -o /dev/null
+          for p in / /inbox /tickets /shipments /invoices /invoices/new /assets /stock /products /customers \
+                   /contracts /notifications /settings /branding /license /support /track/79034111122; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -c c.txt -b c.txt "http://127.0.0.1:5000$p")
+            echo "$code $p"; [ "$code" = "200" ] || exit 1
+          done
+      - name: A WhatsApp message becomes a ticket
+        run: |
+          curl -fs -X POST http://127.0.0.1:5000/webhooks/whatsapp -H "Content-Type: application/json" -d '{"entry":[{"changes":[{"value":{"contacts":[{"wa_id":"919876543210","profile":{"name":"CI"}}],"messages":[{"from":"919876543210","id":"ci-1","type":"text","text":{"body":"DL5440A1 screen flickering"}}]}}]}]}'
+          curl -fs -c c.txt -b c.txt http://127.0.0.1:5000/inbox | grep -q "screen flickering"
+      - name: Licence tool round trip (keygen -> issue -> offline activation)
+        run: |
+          pip install cryptography
+          python tools/license_tool.py keygen
+          python tools/license_tool.py issue --licensee "CI Dealer" --edition business > key.txt
+          python tools/license_tool.py verify "$(cat key.txt)"
+      - if: failure()
+        run: cat server.log
+
+  docker:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t hwtrack:ci .
+      - name: Container starts and serves the login page
+        run: |
+          docker run -d --name hw -p 5000:5000 hwtrack:ci
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:5000/login >/dev/null && exit 0; sleep 1; done
+          docker logs hw; exit 1

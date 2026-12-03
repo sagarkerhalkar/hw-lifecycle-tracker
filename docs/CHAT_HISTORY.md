@@ -74,7 +74,7 @@ A build plan document (now [PLAN.md](PLAN.md)) with:
   DECLINE, WARRANTY and RENEW, confirms delivery and collects a rating. Replies go back on the same channel.
 - **Works before any setup:** channels without credentials are logged as dry runs; the Inbox has a bot simulator.
 - Code structure, data model, workflow and sequence diagrams: [ARCHITECTURE.md](ARCHITECTURE.md).
-- Automated tests (48 by the end of this chat) cover invoicing, intake on every channel, courier tracking and alerts, the full repair cycle,
+- Automated tests (48 at that point, 68 after section 5) cover invoicing, intake on every channel, courier tracking and alerts, the full repair cycle,
   replacement, health alerts, reminders, licensing, branding and every page.
 
 ## 4. Make it a product to sell
@@ -101,6 +101,43 @@ A build plan document (now [PLAN.md](PLAN.md)) with:
   returns.
 - **Licence file:** the repo now carries a proprietary "all rights reserved" licence. Strong advice: **make the repo
   private before selling** - public code can be copied and the licence check removed.
+
+## 5. Serial capture, parts, licensing per server, CI/CD
+
+**Request**
+
+> ading thind on this that do ci cd tesitn and how app is working give proper digram adding h/w with invoce if
+> invoice having the sr.no ok other wise sr no photo or any thing tha having sr and systeam auto thing doen, in our
+> selling i need lic that i can install server oer ther one ouestion if i sell pc and hard disl come for rplcement or
+> ram or gpu so how sr no and part will trce and in lic how i will ahd divice its wrong way tell me correct way ' its
+> not cpu in every it ther are lots of samall assete that comes for repair and replace ment the how we do that , and
+> collectiong of sr no of samall part is hakting how we can do that its tds task help on this
+
+**Answers and what was built**
+
+- **CI/CD** ([CI_CD.md](CI_CD.md)): the first CI run had passed on Windows, macOS and Linux. Added lint, coverage,
+  an end-to-end job that runs the real server and clicks through it, CD that publishes the Docker image and deploys
+  to a staging server, and releases gated on tests.
+- **How it works** ([HOW_IT_WORKS.md](HOW_IT_WORKS.md)): seven diagrams - whole flow, adding hardware with an invoice,
+  serial capture, parts in a device, part replacement, small items, warranty logic.
+- **Serial not on the invoice:** a photo or PDF of the sticker / box / invoice / challan is read automatically (QR
+  codes + OCR; part numbers and product barcodes ignored; duplicates flagged); live barcode scanning with the phone
+  camera; USB/Bluetooth scanners; pick from stock.
+- **Collecting serials is tedious - the fix:** capture them **once at goods inward** from the distributor's serial
+  list (Excel/CSV), so selling is a pick or a scan; items without readable serials get **our own printed tags**;
+  cheap items are tracked by **quantity**; parts never recorded are captured **the first time they come for
+  repair**.
+- **PC sold, then HDD / RAM / GPU comes for replacement:** parts are linked under the PC with their own or the PC's
+  warranty; *Replace a part* on the ticket records old part out, new part in, source, and warranty (inherit, fresh,
+  device's); the history shows on the PC.
+- **Licensing - the correct way:** licence the **server installation**, not devices. Counting devices would make
+  dealers stop recording parts. Keys now carry servers, users and branches; each server is **activated** online
+  (vendor licence server) or offline (request code -> activation code); server moves and revocation supported;
+  devices, parts and stock unlimited. See [LICENSING.md](LICENSING.md).
+- Server-side photo reading decodes **QR codes** (OpenCV cannot decode Code 128), so printed tags carry both a QR
+  (photos, phones) and a Code 128 barcode (laser scanners).
+- A partial attempt at this work was found in the workspace from an interrupted earlier session; it was reviewed,
+  the good parts (photo reading, scanner script) kept, and the broken schema rewritten.
 
 ## Open items for the owner
 

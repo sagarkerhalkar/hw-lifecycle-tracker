@@ -45,6 +45,22 @@
         <div><label>No AWB typed? Upload a photo of the courier receipt</label><input type="file" name="photo" accept="image/*" capture="environment"></div>
         <div style="flex:0"><button class="secondary">Read receipt</button></div></form>
     </div>
+    {% if device %}
+    <div class="panel"><h2>Replace a part in {{ device.serial }}</h2>
+      <p class="muted">Hard disk, RAM, GPU, battery... The old part, the new part and its warranty are recorded on the device.</p>
+      <form method="post" data-scan-scope><input type="hidden" name="action" value="part"><input type="hidden" name="device_id" value="{{ device.id }}">
+        <div class="row"><div><label>Part coming out</label><select name="old_part_id"><option value="">Not recorded yet / new part</option>
+          {% for c in parts %}<option value="{{ c.id }}">{{ (c.part_type or '').upper() }} {{ c.serial }} ({{ c.brand }} {{ c.model }})</option>{% endfor %}</select></div>
+          <div><label>Its serial, if not listed</label><input name="old_serial"></div>
+          <div><label>Part type</label><select name="part_type"><option value="">same as old</option>{% for p in part_types %}<option>{{ p }}</option>{% endfor %}</select></div></div>
+        <div class="row"><div><label>New part serial (scan / photo; empty = tag)</label><input name="new_serial" data-scan-target></div>
+          <div><label>Brand</label><input name="brand"></div><div><label>Model</label><input name="model"></div></div>
+        <div class="scan-tools"></div>
+        <div class="row"><div><label>New part from</label><select name="source"><option value="stock">Our stock</option><option value="oem_rma">Maker / distributor RMA (old part goes back)</option><option value="purchased">Bought for this job</option><option value="customer">Customer supplied</option></select></div>
+          <div><label>Warranty on new part</label><select name="warranty_rule"><option value="inherit">Same as the old part (warranty swap)</option><option value="months">Fresh warranty (paid part)</option><option value="parent">Covered by the device</option></select></div>
+          <div><label>Months (fresh)</label><input name="months" type="number" placeholder="6"></div></div>
+        <label>Note</label><input name="note"><p><button>Record part replacement</button></p></form>
+    </div>{% endif %}
     <div class="panel"><h2>Billing</h2>
       {% for i in invoices %}<p><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a> {{ i.total|money }}</p>{% endfor %}
       <form method="post" class="row"><input type="hidden" name="action" value="invoice">

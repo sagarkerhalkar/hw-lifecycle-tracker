@@ -44,7 +44,7 @@ def test_stuck_and_not_found_alerts_fire_once(app, acme):
     tid = _ticket(acme)
     s1 = S.create(tid, "pickup", "79034111122")
     S.record_event(s1, "in_transit", "Departed hub")
-    s2 = S.create(None, "to_oem", "D99887766")
+    S.create(None, "to_oem", "D99887766")
     util.NOW_OVERRIDE = util.now() + timedelta(hours=50)
     fired = dict(S.check_alerts())
     assert fired.get("shipment_stuck") == "79034111122"

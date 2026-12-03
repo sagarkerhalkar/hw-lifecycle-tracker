@@ -1,0 +1,72 @@
+name: CD
+# After CI passes on main: publish the Docker image, then (if configured) deploy it to the staging server
+# and check that it is healthy. Production goes out from a version tag (see release.yml).
+#
+# Secrets for staging (Settings > Secrets and variables > Actions) - deploy is skipped until they exist:
+#   STAGING_HOST, STAGING_USER, STAGING_SSH_KEY  - an SSH login on the staging server with Docker installed
+#   STAGING_URL                                   - e.g. https://staging.yourcompany.in
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build x86_64 + ARM image and push
+        uses: docker/build-push-action@v6
+        with:
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:main
+            ghcr.io/${{ github.repository }}:sha-${{ github.event.workflow_run.head_sha || github.sha }}
+
+  deploy-staging:
+    needs: image
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      HAS_STAGING: ${{ secrets.STAGING_HOST != '' }}
+    steps:
+      - name: Skip when no staging server is configured
+        if: env.HAS_STAGING != 'true'
+        run: echo "No STAGING_HOST secret - image published, deploy skipped."
+      - name: Deploy over SSH
+        if: env.HAS_STAGING == 'true'
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            set -e
+            mkdir -p ~/hwtrack && cd ~/hwtrack
+            [ -f .env ] || echo "SECRET_KEY=$(openssl rand -hex 32)" > .env
+            docker pull ghcr.io/${{ github.repository }}:main
+            docker rm -f hwtrack 2>/dev/null || true
+            docker run -d --name hwtrack --restart unless-stopped -p 5000:5000 --env-file .env \
+              -e HWTRACK_DATA_DIR=/data -v hwtrack-data:/data ghcr.io/${{ github.repository }}:main
+      - name: Health check
+        if: env.HAS_STAGING == 'true'
+        run: |
+          for i in $(seq 1 30); do curl -fs "${{ secrets.STAGING_URL }}/login" >/dev/null && exit 0; sleep 2; done
+          echo "Staging did not come up"; exit 1

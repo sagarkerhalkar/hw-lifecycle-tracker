@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS products (
     model TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'laptop',
     default_warranty_months INTEGER NOT NULL DEFAULT 12,
+    kind TEXT NOT NULL DEFAULT 'system',      -- system | component | accessory | consumable
+    part_type TEXT,                           -- ram, ssd, hdd, gpu, psu, monitor, mouse ... (see assets.PART_TYPES)
+    tracking TEXT NOT NULL DEFAULT 'serial',  -- serial (OEM serial) | tag (we print an asset tag) | quantity (not tracked one by one)
     created_at TEXT NOT NULL,
     UNIQUE(brand, model)
 );
@@ -64,18 +67,44 @@ CREATE TABLE IF NOT EXISTS invoice_lines (
     serials TEXT                              -- newline/comma separated
 );
 
+-- Every tracked thing: a PC, a RAM stick inside it, a spare SSD on the shelf, a tagged mouse, a lot of 20 cables.
 CREATE TABLE IF NOT EXISTS assets (
     id INTEGER PRIMARY KEY,
-    serial TEXT NOT NULL UNIQUE,
+    serial TEXT NOT NULL UNIQUE,              -- maker's serial, our tag (AT-000001) or a lot id (LOT-...)
     product_id INTEGER REFERENCES products(id),
-    customer_id INTEGER REFERENCES customers(id),
+    customer_id INTEGER REFERENCES customers(id),   -- NULL while it is our stock
     invoice_id INTEGER REFERENCES invoices(id),
     purchase_date TEXT,
-    status TEXT NOT NULL DEFAULT 'in_use',    -- in_use | in_service | replaced | retired
+    status TEXT NOT NULL DEFAULT 'in_use',    -- in_stock | in_use | in_service | removed | with_supplier | replaced | retired | scrapped
+    kind TEXT NOT NULL DEFAULT 'system',      -- system | component | accessory | lot
+    part_type TEXT,                           -- hdd | ssd | ram | gpu | cpu | motherboard | psu | battery | display | ...
+    tracking TEXT NOT NULL DEFAULT 'serial',  -- serial (maker's) | tag (ours) | quantity (lot)
+    qty INTEGER NOT NULL DEFAULT 1,           -- more than 1 only for lots
+    parent_asset_id INTEGER REFERENCES assets(id),  -- the device this part is fitted in
+    slot TEXT,                                -- "RAM slot 2", "M.2 #1"
+    supplier TEXT,
+    purchase_ref TEXT,                        -- distributor invoice / GRN number
+    supplier_rma TEXT,                        -- RMA number when sent back to the distributor / maker
+    serial_source TEXT,                       -- invoice | scan | photo | stock | auto-tag | service | import | manual
+    description TEXT,
     location TEXT,
     assigned_user TEXT,
     replaced_by_asset_id INTEGER REFERENCES assets(id),
     health_score INTEGER,
+    created_at TEXT NOT NULL
+);
+
+-- Every part swap: which part came out of which device, what went in, from where, and on what warranty.
+CREATE TABLE IF NOT EXISTS part_replacements (
+    id INTEGER PRIMARY KEY,
+    ticket_id INTEGER REFERENCES tickets(id),
+    parent_asset_id INTEGER NOT NULL REFERENCES assets(id),
+    old_asset_id INTEGER REFERENCES assets(id),
+    new_asset_id INTEGER NOT NULL REFERENCES assets(id),
+    source TEXT,                              -- stock | oem_rma | purchased | customer
+    warranty_rule TEXT,                       -- inherit | months | parent
+    note TEXT,
+    actor TEXT,
     created_at TEXT NOT NULL
 );
 
@@ -120,7 +149,7 @@ CREATE TABLE IF NOT EXISTS contract_assets (
 CREATE TABLE IF NOT EXISTS warranties (
     id INTEGER PRIMARY KEY,
     asset_id INTEGER NOT NULL REFERENCES assets(id),
-    type TEXT NOT NULL,                       -- oem | dealer | extended | amc
+    type TEXT NOT NULL,                       -- oem | dealer | extended | amc | part (replacement part) | supplier (back-to-back, not customer cover)
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
     source TEXT,
@@ -253,6 +282,8 @@ CREATE TABLE IF NOT EXISTS counters (
 );
 
 CREATE INDEX IF NOT EXISTS idx_assets_customer ON assets(customer_id);
+CREATE INDEX IF NOT EXISTS idx_assets_parent ON assets(parent_asset_id);
+CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status, product_id);
 CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status);
 CREATE INDEX IF NOT EXISTS idx_messages_ticket ON messages(ticket_id);
 CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(status);

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Stock inward{% endblock %}
+{% block content %}
+<h1>Stock inward</h1>
+<p class="sub">Capture serial numbers <b>once, when goods arrive from the distributor</b> - from their serial list file, a photo of the carton label, or a barcode scanner. At sale time you only pick or scan, and warranty starts automatically.</p>
+<div class="grid g2">
+  <div class="panel"><h2>1. Import the distributor's serial list</h2>
+    <p class="muted">Most distributors send serials with the invoice or packing list (Excel / CSV). Columns we recognise: Serial / Sr No / S/N / IMEI / Service Tag, Brand / Make, Model / Item / Description, Category, Warranty.</p>
+    <form method="post" enctype="multipart/form-data"><input type="hidden" name="action" value="import">
+      <div class="row"><div><label>File (.xlsx or .csv)</label><input type="file" name="file" accept=".csv,.xlsx"></div></div>
+      <div class="row"><div><label>Supplier</label><input name="supplier" placeholder="Distributor name"></div><div><label>Their invoice / GRN no.</label><input name="purchase_ref"></div></div>
+      <p><button>Import serials</button></p></form>
+  </div>
+  <div class="panel" data-scan-scope><h2>2. Or scan / photograph</h2>
+    <form method="post">
+      <div class="row"><div><label>Product</label><select name="product_id"><option value="">New product...</option>{% for p in products %}<option value="{{ p.id }}">{{ p.brand }} {{ p.model }}</option>{% endfor %}</select></div>
+        <div><label>or Brand</label><input name="brand"></div><div><label>Model</label><input name="model"></div></div>
+      <div class="row"><div><label>Supplier</label><input name="supplier"></div><div><label>Invoice / GRN no.</label><input name="purchase_ref"></div><div><label>Received</label><input type="date" name="received_date" value="{{ today }}"></div></div>
+      <label>Serials - USB/Bluetooth scanner types straight in here, one per line. Or use a photo of the carton label / sticker, or the phone camera:</label>
+      <textarea name="serials" data-scan-target style="min-height:110px"></textarea><div class="scan-tools"></div>
+      <p><button>Receive into stock</button></p></form>
+  </div>
+</div>
+<div class="grid g2">
+  <div class="panel"><h2>In stock by product</h2>
+    <table><tr><th>Product</th><th>Category</th><th>Units</th><th>Oldest</th></tr>
+    {% for r in rows %}<tr><td>{{ r.brand }} {{ r.model }}</td><td>{{ r.category }}</td><td><b>{{ r.n }}</b></td><td class="muted">{{ r.oldest[:10] }}</td></tr>
+    {% else %}<tr><td class="muted" colspan="4">Nothing in stock yet.</td></tr>{% endfor %}</table></div>
+  <div class="panel"><h2>Recently received</h2>
+    <table><tr><th>Serial</th><th>Product</th><th>Supplier / ref</th></tr>
+    {% for a in recent %}<tr><td><a href="{{ url_for('ui.asset', aid=a.id) }}">{{ a.serial }}</a></td><td>{{ a.brand }} {{ a.model }}</td><td class="muted">{{ a.supplier or '' }} {{ a.purchase_ref or '' }}</td></tr>
+    {% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

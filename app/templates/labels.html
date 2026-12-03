@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}<title>Labels</title>
+<style>
+  body { background: #fff; }
+  .sheet { display: grid; grid-template-columns: repeat(auto-fill, 62mm); gap: 4mm; padding: 6mm; }
+  .label { width: 62mm; border: 1px dashed #ccc; padding: 2.5mm; font-size: 9pt; break-inside: avoid; text-align: center; }
+  .label .bars svg { width: 100%; height: 11mm; }
+  .label .row2 { display: flex; gap: 2mm; align-items: center; text-align: left; }
+  .label .qr svg { width: 16mm; height: 16mm; }
+  .label .s { font-family: monospace; font-size: 10.5pt; font-weight: 700; }
+  @media print { .noprint { display: none; } .label { border: 0; } }
+</style></head>
+<body>
+  <div class="noprint" style="padding:10px"><button onclick="window.print()">Print labels</button> <span class="muted">{{ rows|length }} label(s) · sized for 62 mm label printers or A4 sticker sheets</span></div>
+  <div class="sheet">{% for a in rows %}
+    <div class="label"><div class="bars">{{ code128(a.serial)|safe }}</div>
+      <div class="row2"><div class="qr">{{ qr(a.serial)|safe }}</div>
+        <div><div class="s">{{ a.serial }}</div><div>{{ a.brand }} {{ a.model }}</div><div>{{ brand.brand_name }}</div>
+        {% if brand.support_phone %}<div>Support {{ brand.support_phone }}</div>{% endif %}</div></div></div>
+  {% endfor %}</div>
+</body></html>

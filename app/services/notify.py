@@ -41,6 +41,8 @@ CUSTOMER_TEMPLATES = {
                     "We have opened ticket {ticket} and will contact you.",
     "status_changed": "Ticket {ticket} status: {status_label}.",
     "staff_message": "Ticket {ticket}: {message}",
+    "part_replaced": "Ticket {ticket}: the {part} in your {asset} was replaced. New part serial {new_serial}. "
+                     "This is recorded against your device for future warranty claims.",
 }
 
 TEAM_TEMPLATES = {

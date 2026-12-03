@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<h1>Products</h1>
+<p class="sub">Decide once per product how its units are tracked - then invoices, stock and repairs follow it automatically.</p>
+<div class="panel" style="background:#f3f7ff">
+  <b>Tracking:</b> <span class="badge">serial</span> each unit by the maker's serial (laptops, disks, RAM, GPUs) ·
+  <span class="badge">tag</span> we print our own barcode tag (mice, keyboards, chargers - serials hard to read) ·
+  <span class="badge">quantity</span> no per-unit tracking, one record per invoice line (cables, adapters, toner).
+</div>
+<div class="panel">
+  <table><tr><th>Brand / model</th><th>Category</th><th>Kind</th><th>Tracking</th><th>Warranty (months)</th><th>In stock</th><th>Sold</th><th></th></tr>
+  {% for p in rows %}<tr><form method="post"><input type="hidden" name="id" value="{{ p.id }}">
+    <td><input name="brand" value="{{ p.brand }}" style="width:90px"> <input name="model" value="{{ p.model }}" style="width:150px"></td>
+    <td><select name="category">{% for c in systems + parts + accessories %}<option {{ 'selected' if c == p.category }}>{{ c }}</option>{% endfor %}{% if p.category not in systems + parts + accessories %}<option selected>{{ p.category }}</option>{% endif %}</select></td>
+    <td><span class="badge">{{ p.kind }}</span></td>
+    <td><select name="tracking">{% for t in ['serial','tag','quantity'] %}<option {{ 'selected' if t == p.tracking }}>{{ t }}</option>{% endfor %}</select></td>
+    <td><input name="months" type="number" value="{{ p.default_warranty_months }}" style="width:70px"></td>
+    <td>{{ p.stock }}</td><td>{{ p.sold }}</td><td><button class="small">Save</button></td></form></tr>
+  {% else %}<tr><td colspan="8" class="muted">No products yet.</td></tr>{% endfor %}</table>
+</div>
+<div class="panel" style="max-width:760px"><h2>Add product</h2>
+  <form method="post" class="row">
+    <div><label>Brand</label><input name="brand" required></div><div><label>Model</label><input name="model" required></div>
+    <div><label>Category</label><select name="category">{% for c in systems + parts + accessories %}<option>{{ c }}</option>{% endfor %}</select></div>
+    <div><label>Warranty months</label><input name="months" type="number" value="12"></div>
+    <div><label>Tracking</label><select name="tracking"><option value="">Default for category</option><option>serial</option><option>tag</option><option>quantity</option></select></div>
+    <div style="flex:0"><button>Add</button></div></form>
+</div>
+{% endblock %}

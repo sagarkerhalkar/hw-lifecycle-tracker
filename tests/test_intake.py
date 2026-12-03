@@ -1,5 +1,5 @@
 """Issues arriving from WhatsApp, Telegram, email, Google Chat and the web form."""
-from app.db import all_, one
+from app.db import one
 from app.services import intake
 from app.services import tickets as T
 

@@ -4,7 +4,9 @@
 <h1>{{ a.brand }} {{ a.model }} · {{ a.serial }}</h1>
 <p class="sub">{{ a.customer or 'No customer' }} · {{ a.status.replace('_',' ') }} · current cover {{ cov(coverage) }}
   {% if replaced_by %} · replaced by <a href="{{ url_for('ui.asset', aid=replaced_by.id) }}">{{ replaced_by.serial }}</a>{% endif %}
-  · <a href="{{ url_for('ui.ticket_new', serial=a.serial) }}">Open ticket</a></p>
+  {% if parent %} · part {{ (a.part_type or '').upper() }} inside <a href="{{ url_for('ui.asset', aid=parent.id) }}">{{ parent.serial }}</a>{% endif %}
+  {% if a.kind == 'lot' %} · lot of {{ a.qty }}{% endif %}
+  · <a href="{{ url_for('ui.ticket_new', serial=a.serial) }}">Open ticket</a> · <a href="{{ url_for('ui.labels', ids=a.id) }}">Print label</a></p>
 <div class="grid g2">
   <div>
     <div class="panel"><h2>Warranty &amp; cover</h2>
@@ -19,8 +21,30 @@
       {% for r in readings %}<tr><td>{{ r.created_at[:16] }}</td><td>{{ r.disk_health or '-' }}</td><td>{{ r.battery_pct or '-' }}</td><td>{{ r.cpu_temp or '-' }}</td></tr>
       {% else %}<tr><td colspan="4" class="muted">No agent data. Send readings to /api/health.</td></tr>{% endfor %}</table></div>
   </div>
+  <div>
+  {% if not parent and a.kind != 'lot' %}
+  <div class="panel"><h2>Parts inside this device</h2>
+    <ul class="tree">{% for c in parts %}
+      <li class="{{ 'old' if c.status in ('replaced','removed','with_supplier','scrapped') }}"><b>{{ (c.part_type or c.kind).upper() }}</b>
+        <a href="{{ url_for('ui.asset', aid=c.id) }}">{{ c.serial }}</a> · {{ c.brand }} {{ c.model }}{% if c.slot %} · {{ c.slot }}{% endif %}
+        · <span class="muted">{{ 'own warranty till ' ~ c.wend if c.wend else 'covered by the device' }}</span>
+        {% if c.status != 'in_use' %} <span class="badge">{{ c.status.replace('_',' ') }}</span>{% endif %}</li>
+    {% else %}<li class="muted" style="border:0">No parts recorded. Record them at sale (invoice "Components inside"), here, or the first time one comes for repair.</li>{% endfor %}</ul>
+    <details style="margin-top:10px"><summary style="cursor:pointer">+ Record a part</summary>
+      <form method="post" action="{{ url_for('ui.asset_parts', aid=a.id) }}" data-scan-scope>
+        <div class="row"><div><label>Part</label><select name="part_type">{% for p in part_types %}<option>{{ p }}</option>{% endfor %}</select></div>
+          <div><label>Brand</label><input name="brand"></div><div><label>Model</label><input name="model"></div></div>
+        <div class="row"><div><label>Serial (empty = we issue a tag)</label><input name="serial" data-scan-target></div>
+          <div><label>Own warranty months (0 = device's)</label><input name="months" type="number" value="0"></div><div><label>Slot</label><input name="slot" placeholder="RAM slot 2"></div></div>
+        <div class="scan-tools"></div><p><button>Save part</button></p></form></details>
+  </div>
+  {% if part_history %}<div class="panel"><h2>Part replacements</h2>
+    <table><tr><th>When</th><th>Part</th><th>Out</th><th>In</th><th>From</th><th>Warranty</th><th>Ticket</th></tr>
+    {% for r in part_history %}<tr><td class="muted">{{ r.created_at[:10] }}</td><td>{{ (r.part_type or '').upper() }}</td><td>{{ r.old_serial or '-' }}</td><td>{{ r.new_serial }}</td><td>{{ r.source }}</td><td>{{ r.warranty_rule }}</td><td>{{ r.ticket or '' }}</td></tr>{% endfor %}</table></div>{% endif %}
+  {% endif %}
   <div class="panel"><h2>Full history</h2>
     <ul class="timeline">{% for e in events %}<li><div class="meta">{{ e.created_at }} · {{ e.actor }}</div><b>{{ e.event.replace('_',' ') }}</b> {{ e.detail or '' }}</li>{% endfor %}</ul>
+  </div>
   </div>
 </div>
 {% endblock %}

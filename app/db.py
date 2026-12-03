@@ -29,16 +29,31 @@ def close_db(_exc=None):
 MIGRATIONS = [
     # (table, column, definition) - added to databases created by older versions
     ("notifications", "attempts", "INTEGER NOT NULL DEFAULT 1"),
+    ("products", "kind", "TEXT NOT NULL DEFAULT 'system'"),
+    ("products", "part_type", "TEXT"),
+    ("products", "tracking", "TEXT NOT NULL DEFAULT 'serial'"),
+    ("assets", "kind", "TEXT NOT NULL DEFAULT 'system'"),
+    ("assets", "part_type", "TEXT"),
+    ("assets", "tracking", "TEXT NOT NULL DEFAULT 'serial'"),
+    ("assets", "qty", "INTEGER NOT NULL DEFAULT 1"),
+    ("assets", "parent_asset_id", "INTEGER REFERENCES assets(id)"),
+    ("assets", "slot", "TEXT"),
+    ("assets", "supplier", "TEXT"),
+    ("assets", "purchase_ref", "TEXT"),
+    ("assets", "supplier_rma", "TEXT"),
+    ("assets", "serial_source", "TEXT"),
+    ("assets", "description", "TEXT"),
 ]
 
 
 def init_db(conn=None):
     conn = conn or get_db()
-    conn.executescript(SCHEMA.read_text())
+    # Older databases: add new columns first, so the indexes in schema.sql can be created.
     for table, column, definition in MIGRATIONS:
         cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
-        if column not in cols:
+        if cols and column not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    conn.executescript(SCHEMA.read_text())
     conn.commit()
 
 

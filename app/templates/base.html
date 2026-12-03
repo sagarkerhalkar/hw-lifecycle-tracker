@@ -16,7 +16,9 @@
     <a href="{{ url_for('ui.shipments') }}" class="{{ 'active' if ep == 'ui.shipments' }}">Shipments</a>
     <div class="sep"></div>
     <a href="{{ url_for('ui.invoices') }}" class="{{ 'active' if ep.startswith('ui.invoice') }}">Invoices</a>
-    <a href="{{ url_for('ui.assets_list') }}" class="{{ 'active' if ep.startswith('ui.asset') }}">Assets</a>
+    <a href="{{ url_for('ui.assets_list') }}" class="{{ 'active' if ep.startswith('ui.asset') }}">Assets &amp; parts</a>
+    <a href="{{ url_for('ui.stock') }}" class="{{ 'active' if ep == 'ui.stock' }}">Stock inward</a>
+    <a href="{{ url_for('ui.products') }}" class="{{ 'active' if ep == 'ui.products' }}">Products</a>
     <a href="{{ url_for('ui.customers') }}" class="{{ 'active' if ep.startswith('ui.customer') }}">Customers</a>
     <a href="{{ url_for('ui.contracts') }}" class="{{ 'active' if ep == 'ui.contracts' }}">Warranty &amp; AMC</a>
     <div class="sep"></div>

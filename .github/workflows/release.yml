@@ -10,7 +10,18 @@ permissions:
   packages: write
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt opencv-python-headless openpyxl pypdf Pillow
+      - run: ruff check . && python -m pytest
+
   executables:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -51,6 +62,7 @@ jobs:
           path: ${{ matrix.name }}.zip
 
   offline-bundle:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,6 +76,7 @@ jobs:
           path: dist/*.zip
 
   docker:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

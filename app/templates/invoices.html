@@ -11,7 +11,9 @@
   <p class="muted">These lines came in without serials, so no asset or warranty exists yet. Scan or type them in.</p>
   <table><tr><th>Invoice</th><th>Customer</th><th>Item</th><th>Qty</th><th>Serials (space or new line separated)</th></tr>
   {% for l in missing %}<tr><td>{{ l.number }}<br><span class="muted">{{ l.invoice_date }}</span></td><td>{{ l.customer }}</td><td>{{ l.description }}</td><td>{{ l.qty|int }}</td>
-    <td><form method="post" action="{{ url_for('ui.assign_serials', lid=l.id) }}" class="row"><div><input name="serials" placeholder="SN..."></div><div style="flex:0"><button class="small">Save</button></div></form></td></tr>{% endfor %}
+    <td><form method="post" action="{{ url_for('ui.assign_serials', lid=l.id) }}" data-scan-scope>
+      <textarea name="serials" data-scan-target placeholder="Type, scan, or use a photo" style="min-height:44px"></textarea>
+      <div class="scan-tools"></div><button class="small">Save serials</button></form></td></tr>{% endfor %}
   </table></div>
 {% endif %}
 <div class="panel">

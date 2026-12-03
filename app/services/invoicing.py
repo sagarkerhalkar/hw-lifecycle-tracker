@@ -58,7 +58,7 @@ def create_invoice(customer_id, lines, invoice_date=None, kind="sale", source="m
     subtotal = tax = 0.0
     new_assets = []
     plan_lines = []
-    for ln in lines:
+    for line_no, ln in enumerate(lines, 1):
         qty = float(ln.get("qty") or 1)
         price = float(ln.get("unit_price") or 0)
         rate = float(ln.get("gst_rate") if ln.get("gst_rate") not in (None, "") else 18)
@@ -81,15 +81,8 @@ def create_invoice(customer_id, lines, invoice_date=None, kind="sale", source="m
         )
 
         if kind == "sale" and product_id and not plan_id:
-            if serials and len(serials) != int(qty):
-                raise ValueError(f"'{description}': qty is {int(qty)} but {len(serials)} serial(s) given")
-            for s in serials:
-                aid = A.create_asset(s, product_id, customer_id, inv_id, d.isoformat(), actor=actor)
-                if ln.get("warranty_months"):
-                    # Line-level override (e.g. 3-year onsite model): replace the default OEM cover.
-                    run("DELETE FROM warranties WHERE asset_id = ? AND type = 'oem'", (aid,))
-                    A.add_warranty(aid, "oem", d.isoformat(), int(ln["warranty_months"]), source="invoice")
-                new_assets.append(aid)
+            new_assets += _create_line_assets(ln, product_id, customer_id, inv_id, d, int(qty), serials,
+                                              description, line_no, actor)
         if plan_id:
             plan_lines.append((plan_id, serials, price))
 
@@ -108,6 +101,62 @@ def create_invoice(customer_id, lines, invoice_date=None, kind="sale", source="m
             "invoice": number, "serials": serial_list, "warranty_end": ends[-1] if ends else "-"},
             dedupe_key=f"sale:{inv_id}")
     return inv_id
+
+
+def _create_line_assets(ln, product_id, customer_id, inv_id, d, qty, serials, description, line_no, actor):
+    """Turn one sale line into tracked items, by how the product is tracked:
+
+    serial   - one asset per maker's serial (typed, scanned, read from a photo, or already received in stock)
+    tag      - items without a usable serial get our own tag numbers (print the labels from the invoice)
+    quantity - small items (cables, adapters) become one lot record for the whole quantity
+    A line with 'parent_serial' is a part fitted inside that device (HDD / RAM / GPU in a PC).
+    """
+    product = A.get_product(product_id)
+    tracking = ln.get("tracking") or product["tracking"]
+    months = int(ln["warranty_months"]) if ln.get("warranty_months") not in (None, "") else None
+    parent = A.get_asset_by_serial(ln.get("parent_serial")) if ln.get("parent_serial") else None
+    if ln.get("parent_serial") and not parent:
+        raise ValueError(f"'{description}': device {ln['parent_serial']} not found - list the device line first")
+    source = ln.get("serial_source") or "invoice"
+
+    if tracking == "quantity" and not serials:
+        return [A.create_lot(product_id, customer_id, inv_id, qty, d.isoformat(), f"{inv_id:05d}-{line_no}",
+                             actor, months)]
+    if serials and len(serials) != qty:
+        raise ValueError(f"'{description}': qty is {qty} but {len(serials)} serial(s) given")
+    if not serials and tracking == "tag":
+        serials = [None] * qty  # create_asset issues AT-xxxxxx tags
+        source = "auto-tag"
+    created = []
+    for s in serials:
+        aid = A.create_asset(s, product_id, customer_id, inv_id, d.isoformat(), actor=actor,
+                             parent_asset_id=parent["id"] if parent else None, serial_source=source,
+                             warranty_months=months)
+        created.append(aid)
+    if created and len(created) == 1 and ln.get("components"):
+        for comp in parse_components(ln["components"]):
+            A.add_component(created[0], comp["part_type"], comp["brand"], comp["model"], comp["serial"],
+                            comp["months"], d.isoformat(), source=source, actor=actor)
+    if tracking == "tag":
+        tags = [A.get_asset(a)["serial"] for a in created]
+        run("UPDATE invoice_lines SET serials = ? WHERE invoice_id = ? AND rowid = "
+            "(SELECT max(rowid) FROM invoice_lines WHERE invoice_id = ?)", ("\n".join(tags), inv_id, inv_id))
+    return created
+
+
+def parse_components(text):
+    """Lines like 'ssd, Samsung 980 1TB, S6B2NJ0R123456, 60' -> parts. Months 0 = covered by the device."""
+    out = []
+    for raw in (text or "").splitlines():
+        parts = [x.strip() for x in raw.split(",")]
+        if len(parts) < 2 or not parts[0]:
+            continue
+        name = parts[1] if len(parts) > 1 else ""
+        brand, _, model = name.partition(" ")
+        out.append({"part_type": parts[0].lower().replace(" ", "_"), "brand": brand or "Unknown",
+                    "model": model or name or parts[0].upper(), "serial": parts[2] if len(parts) > 2 and parts[2] else None,
+                    "months": int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0})
+    return out
 
 
 def _describe(product_id, plan_id):
@@ -169,7 +218,8 @@ def lines_missing_serials():
     return all_(
         "SELECT l.*, i.number, i.invoice_date, c.name AS customer FROM invoice_lines l"
         " JOIN invoices i ON i.id = l.invoice_id JOIN customers c ON c.id = i.customer_id"
-        " WHERE i.kind = 'sale' AND l.product_id IS NOT NULL AND l.plan_id IS NULL"
+        " JOIN products p ON p.id = l.product_id"
+        " WHERE i.kind = 'sale' AND l.plan_id IS NULL AND p.tracking = 'serial'"
         " AND (l.serials IS NULL OR length(l.serials) - length(replace(l.serials, char(10), '')) + 1 < l.qty)"
         " ORDER BY i.invoice_date DESC"
     )
@@ -178,7 +228,8 @@ def lines_missing_serials():
 # ---------- accounting import / export ----------
 
 CSV_COLUMNS = ["invoice_no", "date", "customer_name", "customer_phone", "customer_email", "gstin",
-               "brand", "model", "category", "qty", "unit_price", "gst_rate", "serials", "warranty_months"]
+               "brand", "model", "category", "qty", "unit_price", "gst_rate", "serials", "warranty_months",
+               "parent_serial"]
 
 
 def _customer_for(name, phone=None, email=None, gstin=None):
@@ -212,6 +263,7 @@ def import_rows(rows, source="csv"):
             "brand": r.get("brand"), "model": r.get("model"), "category": r.get("category") or "laptop",
             "qty": r.get("qty") or 1, "unit_price": r.get("unit_price") or 0, "gst_rate": r.get("gst_rate") or 18,
             "serials": r.get("serials"), "warranty_months": r.get("warranty_months") or None,
+            "parent_serial": r.get("parent_serial") or None,
         } for r in items]
         ids.append(create_invoice(cust, lines, head.get("date"), source=source, external_ref=inv_no, actor=source))
     return ids

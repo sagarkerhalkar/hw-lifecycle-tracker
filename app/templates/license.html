@@ -1,30 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Licence{% endblock %}
 {% block content %}
-<h1>Licence</h1><p class="sub">Keys are checked on this computer, so the software keeps working without internet.</p>
+<h1>Licence</h1>
+<p class="sub">One licence per server installation. Devices, parts, stock and customers are unlimited. Keys and activation codes are checked on this server, so it keeps working without internet.</p>
 <div class="grid g2">
-  <div class="panel"><h2>This installation</h2>
+  <div class="panel"><h2>This server</h2>
     <div class="kv">
-      <div>Status</div><div><span class="badge {{ 'b-good' if lic.state == 'licensed' else ('b-acc' if lic.state == 'trial' else 'b-bad') }}">{{ lic.label }}</span> {{ lic.message }}</div>
+      <div>Status</div><div><span class="badge {{ 'b-good' if lic.state == 'licensed' else ('b-acc' if lic.state in ('trial', 'activation_pending') else 'b-bad') }}">{{ lic.label }}</span> {{ lic.message }}</div>
       <div>Licensed to</div><div>{{ lic.licensee or '-' }}</div>
-      {% if lic.license_id %}<div>Licence ID</div><div>{{ lic.license_id }}</div>{% endif %}
+      {% if lic.license_id %}<div>Licence ID</div><div>{{ lic.license_id }}</div>
+      <div>Activated here</div><div>{{ 'Yes' if lic.activated else 'No' }} <span class="muted">({{ lic.servers }} server(s) allowed on this licence)</span></div>{% endif %}
       <div>Expires</div><div>{{ lic.expires or 'Never (perpetual)' }}</div>
       {% if lic.support_until %}<div>Support &amp; updates until</div><div>{{ lic.support_until }}</div>{% endif %}
-      <div>Assets used</div><div>{{ n_assets }}{% if lic.max_assets %} of {{ lic.max_assets }}{% else %} (no limit){% endif %}</div>
+      <div>Staff users / branches</div><div>{{ lic.max_users or 'Unlimited' }} / {{ lic.max_branches or 'Unlimited' }}</div>
+      <div>Tracked here</div><div>{{ counts.devices or 0 }} devices, {{ counts.parts or 0 }} parts, {{ counts.stock or 0 }} in stock <span class="muted">(never limited)</span></div>
       <div>Features</div><div>{% for f in lic.features %}<span class="badge" style="margin:0 3px 3px 0">{{ f.replace('_',' ') }}</span>{% endfor %}</div>
-      <div>Machine ID</div><div><code>{{ lic.machine_id }}</code> <span class="muted">(send this to your vendor for a machine-bound key)</span></div>
+      <div>Server ID</div><div><code>{{ lic.machine_id }}</code></div>
     </div>
+    {% if lic.activated %}
+    <form method="post" style="margin-top:12px" onsubmit="return confirm('Free this server so the licence can be activated on another one?')">
+      <input type="hidden" name="action" value="deactivate"><button class="secondary">Move licence to another server (deactivate here)</button></form>
+    {% endif %}
   </div>
-  <div class="panel"><h2>Enter licence key</h2>
-    <form method="post"><textarea name="key" placeholder="HWT1...." style="min-height:120px;font-family:monospace;font-size:12px"></textarea>
-      <p><button>Activate</button></p></form>
-    <p class="muted">No internet needed. If your vendor runs a licence server, the app also checks it occasionally for revoked keys and keeps working if it cannot reach it.</p>
+  <div>
+    <div class="panel"><h2>1. Enter licence key</h2>
+      <form method="post"><input type="hidden" name="action" value="key">
+        <textarea name="key" placeholder="HWT1...." style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
+        <p><button>Save key</button> <span class="muted">{% if server_url %}Activates online automatically.{% else %}Then activate below.{% endif %}</span></p></form>
+    </div>
+    {% if request_code %}
+    <div class="panel"><h2>2. Activate this server</h2>
+      {% if server_url %}<form method="post"><input type="hidden" name="action" value="online"><button>Activate online now</button></form>
+      <p class="muted">No internet on this server? Use offline activation:</p>{% endif %}
+      <label>Send this request code to your vendor (WhatsApp / email):</label>
+      <textarea readonly style="font-family:monospace;font-size:12px;min-height:70px" onclick="this.select()">{{ request_code }}</textarea>
+      <form method="post"><input type="hidden" name="action" value="activation">
+        <label>Paste the activation code you receive:</label>
+        <textarea name="code" placeholder="HWA1...." style="font-family:monospace;font-size:12px;min-height:70px"></textarea>
+        <p><button>Activate</button></p></form>
+      <p class="muted">You can keep working for {{ lic.days_left }} more day(s) while activation is pending.</p>
+    </div>{% endif %}
   </div>
 </div>
 <div class="panel"><h2>Editions</h2>
-  <table><tr><th>Edition</th><th>Assets</th><th>Staff users</th><th>Includes</th></tr>
-  {% for key, e in editions.items() %}<tr><td><b>{{ e.label }}</b></td><td>{{ e.max_assets or 'Unlimited' }}</td><td>{{ e.max_users or 'Unlimited' }}</td>
+  <table><tr><th>Edition</th><th>Servers</th><th>Staff users</th><th>Branches</th><th>Includes</th></tr>
+  {% for key, e in editions.items() %}<tr><td><b>{{ e.label }}</b></td><td>{{ e.servers }}</td><td>{{ e.max_users or 'Unlimited' }}</td><td>{{ e.max_branches or 'Unlimited' }}</td>
     <td>{{ 'Everything, including white-label' if '*' in e.features else e.features|join(', ')|replace('_',' ') }}</td></tr>{% endfor %}</table>
-  <p class="muted">White-label (your brand, no "Powered by") can be added to any edition.</p>
+  <p class="muted">Every edition tracks unlimited devices, parts, stock and customers. Extra servers (e.g. a standby server or another branch) and white-label are add-ons.</p>
 </div>
 {% endblock %}

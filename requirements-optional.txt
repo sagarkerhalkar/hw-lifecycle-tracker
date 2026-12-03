@@ -1,4 +1,8 @@
-# Read AWB numbers from photos of courier receipts. Also install the Tesseract program:
+# Read serial numbers / AWB numbers from photos, PDFs and Excel files. All optional - the app works without them.
+# OCR also needs the Tesseract program:
 #   Windows: https://github.com/UB-Mannheim/tesseract/wiki   macOS: brew install tesseract   Debian/Ubuntu: apt install tesseract-ocr
 pytesseract>=0.3.10
 Pillow>=10
+opencv-python-headless>=4.8   # QR codes on labels, image clean-up for OCR
+openpyxl>=3.1                 # distributor serial lists in Excel
+pypdf>=4                      # serials from supplier invoice / packing list PDFs

@@ -2,8 +2,7 @@
 import functools
 import hmac
 
-from flask import (Blueprint, Response, current_app, flash, redirect, render_template, request, session,
-                   url_for)
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, session, url_for
 
 from ..db import all_, commit, one, run
 from ..services import assets as A
@@ -158,6 +157,9 @@ def asset(aid):
     a = one("SELECT a.*, p.brand, p.model, p.category, c.name customer FROM assets a LEFT JOIN products p ON"
             " p.id = a.product_id LEFT JOIN customers c ON c.id = a.customer_id WHERE a.id = ?", (aid,))
     return render_template("asset.html", a=a, coverage=A.coverage_on(aid), warranties=A.warranties_for(aid),
+                           parts=A.components(aid, include_history=True), part_history=A.part_history(aid),
+                           part_types=A.PART_TYPES,
+                           parent=A.get_asset(a["parent_asset_id"]) if a["parent_asset_id"] else None,
                            events=all_("SELECT * FROM asset_events WHERE asset_id = ? ORDER BY id DESC", (aid,)),
                            tickets=all_("SELECT * FROM tickets WHERE asset_id = ? OR replacement_asset_id = ?"
                                         " ORDER BY id DESC", (aid, aid)),
@@ -187,12 +189,13 @@ def invoice_new():
                 continue
             ln = {"qty": f.get(f"qty_{i}") or 1, "unit_price": f.get(f"price_{i}") or 0,
                   "gst_rate": f.get(f"gst_{i}") or 18, "serials": f.get(f"serials_{i}"),
-                  "description": f.get(f"desc_{i}") or None}
+                  "description": f.get(f"desc_{i}") or None, "components": f.get(f"components_{i}"),
+                  "parent_serial": (f.get(f"parent_{i}") or "").strip() or None}
             if kind == "product":
                 if f.get(f"product_{i}"):
                     ln["product_id"] = int(f[f"product_{i}"])
                 elif f.get(f"brand_{i}") and f.get(f"model_{i}"):
-                    ln.update(brand=f[f"brand_{i}"], model=f[f"model_{i}"],
+                    ln.update(brand=f[f"brand_{i}"], model=f[f"model_{i}"], category=f.get(f"category_{i}") or "laptop",
                               warranty_months=f.get(f"warranty_{i}") or 12)
                 else:
                     continue
@@ -354,6 +357,21 @@ def ticket(tid):
             elif action == "invoice":
                 inv = T.create_service_invoice(tid, float(f["amount"]), f.get("description"), float(f.get("gst") or 18), user)
                 return _done("Service invoice created", "ui.invoice", iid=inv)
+            elif action == "part":
+                device_id = int(f["device_id"])
+                A.replace_part(device_id, f.get("new_serial"), f.get("part_type") or None,
+                               int(f["old_part_id"]) if f.get("old_part_id") else None, f.get("old_serial") or None,
+                               f.get("brand") or None, f.get("model") or None, f.get("source", "stock"),
+                               f.get("warranty_rule", "inherit"), int(f.get("months") or 0) or None, tid,
+                               f.get("note") or None, user)
+                T.add_note(tid, f"Part replaced: {f.get('part_type') or 'part'} -> {f.get('new_serial') or 'new tag'}"
+                           f" ({f.get('source')}, warranty {f.get('warranty_rule')})", user)
+                from ..services import notify
+
+                notify.customer_event(t["customer_id"], "part_replaced", T.context(
+                    t, part=(f.get("part_type") or "part").upper(), new_serial=(f.get("new_serial") or "").upper()),
+                    tid)
+                msg = "Part replaced and traced (old part, new part, warranty)"
             elif action == "link_asset":
                 a = A.get_asset_by_serial(f["serial"])
                 if not a:
@@ -372,7 +390,12 @@ def ticket(tid):
     a = one("SELECT a.*, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id WHERE a.id = ?",
             (t["asset_id"],)) if t["asset_id"] else None
     shipments = all_("SELECT * FROM shipments WHERE ticket_id = ? ORDER BY id", (tid,))
-    return render_template("ticket.html", t=t, a=a, c=A.get_customer(t["customer_id"]) if t["customer_id"] else None,
+    device = None
+    if a:
+        device = A.get_asset(a["parent_asset_id"]) if a["parent_asset_id"] else a
+    parts = A.components(device["id"]) if device else []
+    customer = A.get_customer(t["customer_id"]) if t["customer_id"] else None
+    return render_template("ticket.html", device=device, parts=parts, part_types=A.PART_TYPES, t=t, a=a, c=customer,
                            next_statuses=T.TRANSITIONS.get(t["status"], []), timeline=T.timeline(tid),
                            shipments=shipments, couriers=S.COURIERS,
                            invoices=all_("SELECT * FROM invoices WHERE ticket_id = ?", (tid,)),
@@ -507,14 +530,33 @@ def license_page():
     from .. import licensing
 
     if request.method == "POST":
+        action = request.form.get("action", "key")
         try:
-            p = licensing.activate(request.form.get("key", ""))
+            if action == "key":
+                p, ok, msg = licensing.enter_key(request.form.get("key", ""))
+                msg = f"{p.get('licensee')} ({p.get('edition')}): {msg}"
+            elif action == "activation":
+                licensing.apply_activation(request.form.get("code", ""))
+                msg = "This server is activated"
+            elif action == "online":
+                ok, msg = licensing.activate_online()
+            elif action == "deactivate":
+                msg = licensing.deactivate()
+            else:
+                msg = "Nothing to do"
         except licensing.LicenseError as exc:
-            flash(f"Not activated: {exc}")
+            get_db_rollback()
+            flash(f"Not done: {exc}")
             return redirect(url_for("ui.license_page"))
-        return _done(f"Licence activated for {p.get('licensee')} ({p.get('edition')})", "ui.license_page")
-    n_assets = one("SELECT count(*) n FROM assets WHERE status != 'replaced'")["n"]
-    return render_template("license.html", n_assets=n_assets, editions=licensing.EDITIONS)
+        return _done(msg, "ui.license_page")
+    s = licensing.status()
+    req = None
+    if s.get("license_id") and not s.get("activated"):
+        req = licensing.request_code()
+    counts = one("SELECT sum(parent_asset_id IS NULL AND kind != 'lot') devices, sum(parent_asset_id IS NOT NULL) parts,"
+                 " sum(status = 'in_stock') stock FROM assets")
+    return render_template("license.html", counts=counts, editions=licensing.EDITIONS, request_code=req,
+                           server_url=current_app.config.get("LICENSE_SERVER_URL"))
 
 
 @bp.route("/branding", methods=["GET", "POST"])
@@ -531,3 +573,127 @@ def branding_page():
         return _done("Branding saved", "ui.branding_page")
     return render_template("branding.html", fields=branding.FIELDS,
                            can_white_label=licensing.has_feature("white_label"))
+
+
+# ---------- serial capture: photo / PDF / barcode -> candidates ----------
+
+@bp.post("/serials/read")
+@login_required
+def serials_read():
+    from flask import jsonify
+
+    from ..services import serials
+
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"candidates": [], "errors": ["no file"]}), 400
+    res = serials.read_file(f.filename, f.read())
+    res["candidates"] = serials.annotate(res["candidates"])[:20]
+    res.pop("text", None)
+    return jsonify(res)
+
+
+# ---------- products (how each item is tracked) ----------
+
+@bp.route("/products", methods=["GET", "POST"])
+@login_required
+def products():
+    if request.method == "POST":
+        f = request.form
+        if f.get("id"):
+            kind, part_type, _ = A.category_defaults(f["category"])
+            run("UPDATE products SET brand=?, model=?, category=?, default_warranty_months=?, tracking=?, kind=?, part_type=?"
+                " WHERE id=?", (f["brand"], f["model"], f["category"], int(f.get("months") or 0), f["tracking"],
+                                kind, part_type, int(f["id"])))
+            return _done("Product saved", "ui.products")
+        A.get_or_create_product(f["brand"], f["model"], f["category"], int(f.get("months") or 0), f.get("tracking") or None)
+        return _done("Product added", "ui.products")
+    rows = all_("SELECT p.*, (SELECT count(*) FROM assets a WHERE a.product_id = p.id AND a.status = 'in_stock') stock,"
+                " (SELECT count(*) FROM assets a WHERE a.product_id = p.id AND a.status != 'in_stock') sold"
+                " FROM products p ORDER BY p.kind, p.category, p.brand")
+    return render_template("products.html", rows=rows, systems=A.SYSTEM_TYPES, parts=A.PART_TYPES,
+                           accessories=A.ACCESSORY_TYPES)
+
+
+@bp.get("/stock/available")
+@login_required
+def stock_available():
+    from flask import jsonify
+
+    return jsonify([{"serial": r["serial"], "id": r["id"], "supplier": r["supplier"], "ref": r["purchase_ref"]}
+                    for r in A.in_stock(request.args.get("product_id", type=int), 200)])
+
+
+# ---------- stock inward (serials captured once, from the distributor) ----------
+
+@bp.route("/stock", methods=["GET", "POST"])
+@login_required
+def stock():
+    from ..services import serials
+
+    if request.method == "POST":
+        f = request.form
+        try:
+            if f.get("action") == "import":
+                file = request.files.get("file")
+                if not file:
+                    raise ValueError("Choose the distributor's serial list (CSV or Excel)")
+                created, skipped = serials.import_stock_file(file.filename, file.read(), f.get("supplier"),
+                                                             f.get("purchase_ref"), session["user"])
+            else:
+                if f.get("product_id"):
+                    pid = int(f["product_id"])
+                else:
+                    pid = A.get_or_create_product(f["brand"], f["model"], f.get("category") or "laptop",
+                                                  int(f.get("months") or 12))
+                created, skipped = A.receive_stock(pid, invoicing.split_serials(f.get("serials")), f.get("supplier"),
+                                                   f.get("purchase_ref"), f.get("received_date") or None,
+                                                   session["user"], source="scan")
+        except ValueError as exc:
+            get_db_rollback()
+            flash(str(exc))
+            return redirect(url_for("ui.stock"))
+        msg = f"{len(created)} serial(s) received into stock"
+        if skipped:
+            msg += f"; {len(skipped)} already known and skipped: {', '.join(skipped[:10])}"
+        return _done(msg, "ui.stock")
+    rows = all_("SELECT p.id, p.brand, p.model, p.category, count(*) n, min(a.created_at) oldest FROM assets a"
+                " JOIN products p ON p.id = a.product_id WHERE a.status = 'in_stock' GROUP BY p.id ORDER BY p.brand")
+    recent = all_("SELECT a.*, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id"
+                  " WHERE a.status = 'in_stock' ORDER BY a.id DESC LIMIT 50")
+    return render_template("stock.html", rows=rows, recent=recent, today=today().isoformat(),
+                           products=all_("SELECT * FROM products ORDER BY brand, model"))
+
+
+# ---------- parts inside a device ----------
+
+@bp.post("/assets/<int:aid>/parts")
+@login_required
+def asset_parts(aid):
+    f = request.form
+    try:
+        A.add_component(aid, f["part_type"], f.get("brand"), f.get("model"), f.get("serial") or None,
+                        int(f.get("months") or 0), f.get("start") or None, f.get("slot") or None,
+                        source=f.get("source") or "manual", actor=session["user"], sale=False)
+    except ValueError as exc:
+        get_db_rollback()
+        flash(str(exc))
+        return redirect(url_for("ui.asset", aid=aid))
+    return _done("Part recorded", "ui.asset", aid=aid)
+
+
+@bp.get("/labels")
+@login_required
+def labels():
+    """Printable barcode labels for our own tags (or any serials): /labels?ids=1,2,3 or ?invoice=ID."""
+    from ..services import serials
+
+    if request.args.get("invoice"):
+        rows = all_("SELECT a.*, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id"
+                    " WHERE a.invoice_id = ? AND a.kind != 'lot' AND a.status NOT IN ('replaced', 'removed', 'with_supplier',"
+                    " 'scrapped')", (request.args.get("invoice", type=int),))
+    else:
+        ids = [int(x) for x in request.args.get("ids", "").split(",") if x.strip().isdigit()]
+        rows = all_(f"SELECT a.*, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id"
+                    f" WHERE a.id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)
+    return render_template("labels.html", rows=rows, code128=serials.code128_svg, qr=serials.qr_svg)

@@ -2,8 +2,7 @@
 and the update link for delivery partners who have no API."""
 import hmac
 
-from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request,
-                   send_file, url_for)
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 
 from ..channels import email as email_ch
 from ..channels import gchat, telegram, whatsapp
