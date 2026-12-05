@@ -2,7 +2,12 @@
 {% block title %}{{ c.name }}{% endblock %}
 {% block content %}
 <h1>{{ c.name }} {% if not c.verified %}<span class="badge b-warn">unverified - created from a message</span>{% endif %}</h1>
-<p class="sub">{{ c.gstin or 'No ' ~ region.tax_id_label }} · {{ c.sla_tier }} SLA · <a href="{{ url_for('ui.invoice_new', customer_id=c.id) }}">New invoice</a> · <a href="{{ url_for('ui.ticket_new') }}">New ticket</a></p>
+<p class="sub">{{ c.gstin or 'No ' ~ region.tax_id_label }} · {{ c.sla_tier }} SLA · <a href="{{ url_for('ui.invoice_new', customer_id=c.id) }}">New invoice</a> · <a href="{{ url_for('ui.ticket_new') }}">New ticket</a>
+  {% if due %} · <span class="badge b-warn">{{ due.values()|sum|money }} due</span>{% endif %}</p>
+<div class="panel" style="padding:10px 14px"><b>Customer portal</b> <span class="muted">- their devices, warranty, tickets, invoices and payments on one private page</span>
+  <form method="post" action="{{ url_for('ui.customer_portal_link', cid=c.id) }}" class="inline" style="display:inline">
+    <button name="action" value="send" class="small">Send link</button> <button name="action" value="show" class="small secondary">Show link</button>
+    <button name="action" value="rotate" class="small secondary" onclick="return confirm('Make a new link? The old link will stop working.')">New link</button></form></div>
 <div class="grid g2">
   <div class="panel">
     <h2>Details</h2>
@@ -32,7 +37,7 @@
 <div class="grid g2">
   <div class="panel"><h2>Tickets</h2><table>{% for t in tickets %}<tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a></td><td>{{ t.subject[:50] }}</td><td>{{ tbadge(t.status) }}</td></tr>{% else %}<tr><td class="muted">None.</td></tr>{% endfor %}</table></div>
   <div class="panel"><h2>Invoices &amp; contracts</h2><table>
-    {% for i in invoices %}<tr><td><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a></td><td>{{ i.invoice_date }}</td><td>{{ i.total|money }}</td></tr>{% endfor %}
+    {% for i in invoices %}<tr><td><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a></td><td>{{ i.invoice_date }}</td><td>{{ i.total|money }}</td><td>{% if i.id in due %}<span class="badge b-warn">{{ due[i.id]|money }} due</span>{% elif i.status != 'cancelled' %}<span class="badge b-good">paid</span>{% endif %}</td></tr>{% endfor %}
     {% for k in contracts %}<tr><td>{{ k.plan }}</td><td>{{ k.start_date }} to {{ k.end_date }}</td><td><span class="badge">{{ k.status }}</span></td></tr>{% endfor %}
   </table></div>
 </div>

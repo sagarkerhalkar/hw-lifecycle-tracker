@@ -125,4 +125,26 @@ Status is either **Built** (in the app and tested) or **Planned** (a later phase
 | International level: staff logins with roles | Built | Staff logins |
 | International level: currency, tax and phone format per country | Built | Country settings |
 | International level: languages, multi-branch, tax engines, more accounting connectors, customer portal, SSO, privacy tools | Planned | [PLAN.md](PLAN.md) §17 |
-| Tests and CI/CD | Built | 95 tests; CI on Windows, macOS, Linux; CD to the container registry |
+| Tests and CI/CD | Built | 95 tests at v1.2 (116 at v1.3); CI on Windows, macOS, Linux; CD to the container registry |
+
+## 7. Best of the best, compared with the world, ready for customers
+
+> You are an AI and have more knowledge than me. If anything is missing, add it, because I want to make money with
+> this. My product Sagar RMM has lots of issues, and I don't want the same here. Please do your best and do whatever
+> you think is best. Tell me how I can test it on my machine. For testing I will give it to customers, so compare it
+> with products around the world that do the same thing and add all the features.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Compare with similar products worldwide | Built | [COMPARISON.md](COMPARISON.md) |
+| Customer portal (devices, warranty, tickets, invoices, pay, report issues, register products) | Built | Customer page → Send link; bot command PORTAL |
+| Payments, balances, UPI pay link, reminders | Built | Invoice → Payments; Payments due |
+| Technician assignment, due dates, timers, My jobs, workshop board | Built | Ticket → Who, when, time and proof |
+| Photos and signatures at hand-in and hand-back | Built | Ticket; job sheet |
+| Reports with CSV export | Built | Reports |
+| Import a new shop's customers and devices | Built | Import data |
+| Low-stock alerts | Built | Products → Reorder at |
+| No repeat of the problems in Sagar RMM: automatic backups, restore, self-check, error references, safe upgrades, feedback | Built | System & backups; [ARCHITECTURE.md](ARCHITECTURE.md) Reliability |
+| How to test on my machine | Built | [TESTING.md](TESTING.md) parts A to C |
+| How to test with customers | Built | [TESTING.md](TESTING.md) part D (4-week pilot) |
+| Purchase orders, live Tally / QuickBooks / Xero, multi-branch, languages, gateway webhooks | Planned | [COMPARISON.md](COMPARISON.md) gaps; [PLAN.md](PLAN.md) §17 and §18 |

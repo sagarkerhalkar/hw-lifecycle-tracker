@@ -174,6 +174,28 @@ A build plan document (now [PLAN.md](PLAN.md)) with:
   each matched to where it is handled.
 - **Tests:** 95 automated tests (routes, both sides, roles, country settings); CI on Windows, macOS and Linux.
 
+## 7. Compare with the world, add everything, test with customers
+
+**Request** (verbatim; clear-English version in [REQUIREMENTS.md](REQUIREMENTS.md) section 7)
+
+> you are ai having mind more then me if anthing left you add as i want money you know that as my sagar rmm lots of
+> issue ther but i dont want with this so please do your best and do whaever you want bes of best and tall me how i
+> will test on my machine and for tesing i will gove to costomer comare with world those haveng same type of product
+> and add all the fiture please
+
+**What was done (v1.3.0)**
+
+- **Compared** with RepairShopr, RepairDesk, Orderry, warranty / RMA platforms and Indian job-sheet apps
+  ([COMPARISON.md](COMPARISON.md)).
+- **Built the gaps**: customer portal, payments with UPI and reminders, assignment / timers / My jobs / TV board,
+  photos and signatures, reports with CSV, data import, low-stock alerts, staff feedback.
+- **Reliability first**: automatic daily backups with an off-site copy, verify and restore commands, self-check
+  page, error references, safe upgrades. The tests found and fixed three real bugs: a backup that waited for its own
+  transaction, a damaged backup file crashing restore, and fresh installs missing new columns.
+- **Testing guide** ([TESTING.md](TESTING.md)): run it on a computer, a 45-minute checklist with expected results,
+  phone test, and a 4-week pilot plan with customers, including what to measure and when it is ready to sell.
+- 116 automated tests; CI end-to-end now also covers backups and the new screens.
+
 ## Open items for the owner
 
 - Which accounting software and version; are serials entered on invoices today?

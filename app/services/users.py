@@ -3,8 +3,8 @@
 Roles, from most to least access:
   owner    everything, including licence, branding, region and staff logins
   manager  everything except those owner-only pages
-  service  tickets, repairs, vendor RMAs, shipments, inbox, stock inward of parts
-  sales    customers, invoices, contracts, products, stock
+  service  tickets, repairs, vendor RMAs, shipments, inbox, stock inward, time, photos, signatures
+  sales    customers, invoices, payments, contracts, products, stock
   viewer   reads every screen, changes nothing
 Every change is stamped with the username in the ticket / asset / RMA history.
 """
@@ -22,13 +22,15 @@ ROLES = {
     "viewer": "Viewer - read only",
 }
 
-OWNER_ONLY = {"ui.license_page", "ui.branding_page", "ui.users", "ui.region"}
+OWNER_ONLY = {"ui.license_page", "ui.branding_page", "ui.users", "ui.region", "ui.system_backup_download"}
+MANAGER_UP = {"ui.system", "ui.system_backup", "ui.data_import", "ui.import_template"}  # even viewing
 SERVICE_WRITE = {"ui.ticket_new", "ui.ticket", "ui.ticket_receipt", "ui.shipment_action", "ui.inbox", "ui.rma",
-                 "ui.serials_read", "ui.asset_parts", "ui.customers", "ui.run_jobs", "ui.stock"}
+                 "ui.serials_read", "ui.asset_parts", "ui.customers", "ui.run_jobs", "ui.stock", "ui.ticket_assign",
+                 "ui.ticket_timer", "ui.ticket_files", "ui.ticket_sign", "ui.customer_portal_link"}
 SALES_WRITE = {"ui.customers", "ui.customer", "ui.invoice_new", "ui.invoice_cancel", "ui.invoices_import",
                "ui.assign_serials", "ui.contracts", "ui.products", "ui.stock", "ui.serials_read", "ui.asset_parts",
-               "ui.ticket_new"}
-ALWAYS = {"ui.login", "ui.logout", "ui.account"}
+               "ui.ticket_new", "ui.invoice_payment", "ui.customer_portal_link", "ui.ticket_sign", "ui.ticket_files"}
+ALWAYS = {"ui.login", "ui.logout", "ui.account", "ui.feedback"}
 
 
 def allowed(role, endpoint, method):
@@ -37,6 +39,8 @@ def allowed(role, endpoint, method):
         return True
     if endpoint in OWNER_ONLY:
         return False
+    if endpoint in MANAGER_UP:
+        return role == "manager"
     if method in ("GET", "HEAD") or role == "manager":
         return True
     if role == "service":

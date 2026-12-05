@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}<meta name="robots" content="noindex">
+<title>{{ c.name }} · {{ company }}</title></head>
+<body><div class="public" style="max-width:920px">
+  <div class="panel">
+    {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}" style="max-height:44px;margin-bottom:6px">{% endif %}
+    <h1>Hello {{ c.name }}</h1>
+    <p class="sub">Your devices, warranty, service tickets and invoices with {{ company }}.{% if brand.support_phone %} Help: {{ brand.support_phone }}{% endif %}</p>
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+    <div class="grid g3">
+      <div class="stat"><div class="n">{{ devices|length }}</div><div class="l">Devices</div></div>
+      <div class="stat"><div class="n">{{ tickets|selectattr('closed_at', 'none')|list|length }}</div><div class="l">Open service tickets</div></div>
+      <div class="stat"><div class="n">{{ due|money }}</div><div class="l">Amount due</div></div>
+    </div>
+  </div>
+
+  {% if quotes %}<div class="panel"><h2>Waiting for your decision</h2>
+    {% for t in quotes %}<p><b>{{ t.number }}</b> {{ t.subject }} - estimate <b>{{ (t.quote_amount or 0)|money }}</b> incl. {{ region.tax_name }}</p>
+    <form method="post" class="inline"><input type="hidden" name="ticket_id" value="{{ t.id }}">
+      <button name="action" value="approve">Approve - go ahead</button>
+      <button name="action" value="decline" class="secondary">Decline - return it</button></form>{% endfor %}</div>{% endif %}
+
+  <div class="panel"><h2>My devices</h2>
+    <div class="table-wrap"><table><tr><th>Device</th><th>Serial</th><th>Cover today</th><th>Cover until</th></tr>
+    {% for d in devices %}<tr><td>{{ d.p.brand if d.p }} {{ d.p.model if d.p }}{% if d.a.status == 'with_supplier' or d.a.status == 'in_service' %} <span class="badge b-warn">in service</span>{% endif %}
+        {% if d.parts %}<br><span class="muted" style="font-size:12px">{% for x in d.parts %}{{ (x.part_type or '').upper() }} {{ x.serial }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</td>
+      <td>{{ d.a.serial }}</td>
+      <td><span class="badge {{ 'b-bad' if d.cover == 'chargeable' else 'b-good' }}">{{ COVERAGE_LABELS.get(d.cover, d.cover) }}</span></td>
+      <td>{{ d.end or '-' }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No devices on record yet.</td></tr>{% endfor %}</table></div></div>
+
+  <div class="grid g2">
+    <div class="panel"><h2>Report a problem</h2>
+      <form method="post" enctype="multipart/form-data"><input type="hidden" name="action" value="issue">
+        <label>Device</label><select name="asset_id"><option value="">Other / not listed</option>{% for d in devices %}<option value="{{ d.a.id }}">{{ d.p.brand if d.p }} {{ d.p.model if d.p }} · {{ d.a.serial }}</option>{% endfor %}</select>
+        <label>What is wrong?</label><textarea name="problem" rows="3" required></textarea>
+        <label>Photos (optional)</label><input type="file" name="photos" accept="image/*" multiple>
+        <p><button>Send to support</button></p></form></div>
+    <div class="panel"><h2>Register a product</h2><p class="muted">Bought something elsewhere? Register it so we can service it and offer AMC.</p>
+      <form method="post"><input type="hidden" name="action" value="register">
+        <div class="row"><div><label>Brand</label><input name="brand" required></div><div><label>Model</label><input name="model" required></div></div>
+        <div class="row"><div><label>Serial number</label><input name="serial" required></div>
+          <div><label>Type</label><select name="category">{% for x in categories %}<option>{{ x }}</option>{% endfor %}</select></div></div>
+        <div class="row"><div><label>Purchase date</label><input type="date" name="purchase_date"></div><div><label>Warranty months</label><input type="number" name="warranty_months" value="12"></div></div>
+        <label>Bought from</label><input name="seller">
+        <p><button class="secondary">Register</button></p></form></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="panel"><h2>Service tickets</h2>
+      <table>{% for t in tickets %}<tr><td><b>{{ t.number }}</b><br><span class="muted">{{ t.created_at[:10] }}</span></td><td>{{ t.subject }}<br><span class="muted">{{ t.serial or '' }}</span></td>
+        <td><span class="badge {{ 'b-good' if t.status in ('delivered','closed') else '' }}">{{ STATUS_LABELS.get(t.status, t.status) }}</span></td></tr>
+      {% else %}<tr><td class="muted">No tickets.</td></tr>{% endfor %}</table></div>
+    <div class="panel"><h2>Invoices</h2>
+      <table>{% for r in invoices %}<tr><td><a href="{{ url_for('portal.invoice', token=token, iid=r.i.id) }}">{{ r.i.number }}</a><br><span class="muted">{{ r.i.invoice_date }}</span></td>
+        <td style="text-align:right">{{ r.i.total|money }}</td>
+        <td>{% if r.state == 'paid' %}<span class="badge b-good">paid</span>{% else %}<a href="{{ url_for('portal.invoice', token=token, iid=r.i.id) }}"><span class="badge b-warn">pay {{ r.balance|money }}</span></a>{% endif %}</td></tr>
+      {% else %}<tr><td class="muted">No invoices.</td></tr>{% endfor %}</table></div>
+  </div>
+  <p class="muted" style="text-align:center;font-size:12px">This page is private to you - do not share the link. {{ company }}</p>
+</div></body></html>

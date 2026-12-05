@@ -3,11 +3,12 @@ import os
 import sys
 from pathlib import Path
 
+import click
 from flask import Flask
 
 from . import db
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 
 def data_dir():
@@ -87,6 +88,12 @@ def create_app(overrides=None):
         REMINDER_DAYS=[int(x) for x in env("REMINDER_DAYS", "60,30,7").split(",") if x.strip()],
         REPAIR_SLA_HOURS=_env_int("REPAIR_SLA_HOURS", 72),
         VENDOR_DELAY_EXTENSION_DAYS=_env_int("VENDOR_DELAY_EXTENSION_DAYS", 7),
+        # Backups: every N hours (0 = off), how many to keep, and a second place to copy them to
+        BACKUP_EVERY_HOURS=_env_int("BACKUP_EVERY_HOURS", 24),
+        BACKUP_KEEP=_env_int("BACKUP_KEEP", 14),
+        BACKUP_COPY_TO=env("BACKUP_COPY_TO", ""),
+        # Payment reminders: days after the invoice date (0 = off); then weekly, at most 3
+        PAYMENT_REMINDER_DAYS=_env_int("PAYMENT_REMINDER_DAYS", 7),
         # Commercial licensing: optional online revocation check (works offline without it)
         LICENSE_SERVER_URL=env("LICENSE_SERVER_URL", ""),
         VERSION=__version__,
@@ -100,9 +107,10 @@ def create_app(overrides=None):
     with app.app_context():
         db.init_db()
 
-    from .web import api, ui, webhooks
+    from .web import api, portal, ui, webhooks
 
     app.register_blueprint(ui.bp)
+    app.register_blueprint(portal.bp)
     app.register_blueprint(api.bp)
     app.register_blueprint(webhooks.bp)
 
@@ -110,12 +118,74 @@ def create_app(overrides=None):
 
     app.jinja_env.filters["money"] = money
 
+    def days_between(a, b):
+        from datetime import date
+
+        try:
+            return (date.fromisoformat(str(b)[:10]) - date.fromisoformat(str(a)[:10])).days
+        except ValueError:
+            return 0
+
+    app.jinja_env.globals["days_between"] = days_between
+
+    from .services import system as _system
+
+    @app.errorhandler(Exception)
+    def _unexpected(exc):
+        from werkzeug.exceptions import HTTPException
+
+        if isinstance(exc, HTTPException):
+            return exc
+        ref = _system.record_error(exc)
+        from flask import render_template
+
+        return render_template("error.html", ref=ref), 500
+
+    import logging
+    from logging.handlers import RotatingFileHandler
+
+    if not app.config.get("TESTING"):
+        log_dir = Path(app.instance_path) / "logs"
+        log_dir.mkdir(exist_ok=True)
+        handler = RotatingFileHandler(log_dir / "app.log", maxBytes=2_000_000, backupCount=5, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        handler.setLevel(logging.INFO)
+        app.logger.addHandler(handler)
+        app.logger.setLevel(logging.INFO)
+
     @app.cli.command("run-jobs")
     def run_jobs_cmd():
         """Run scheduled checks once (put this in cron every 15-30 minutes)."""
         from .services import jobs
 
         print(jobs.run_all())
+
+    @app.cli.command("backup")
+    def backup_cmd():
+        """Make a backup now (database + uploaded files)."""
+        from .services import backup
+
+        print("Backup saved:", backup.backup_dir() / backup.make_backup("command line"))
+
+    @app.cli.command("restore")
+    @click.argument("path")
+    def restore_cmd(path):
+        """Restore a backup file (.db.gz). Stop the app first; a safety backup is made automatically."""
+        from .services import backup
+
+        safety = backup.restore(path)
+        print(f"Restored {path}. The previous data was saved as {safety}. Start the app again.")
+
+    @app.cli.command("verify-backup")
+    @click.argument("path")
+    def verify_cmd(path):
+        """Check a backup file can be restored."""
+        from .services import backup
+
+        ok, msg, plain = backup.verify_file(path)
+        if plain and str(plain) != path:
+            Path(plain).unlink(missing_ok=True)
+        print("OK - this backup can be restored" if ok else f"PROBLEM: {msg}")
 
     @app.cli.command("seed")
     def seed_cmd():

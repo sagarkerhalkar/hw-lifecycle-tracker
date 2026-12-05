@@ -64,7 +64,9 @@ jobs:
           curl -fs -c c.txt -b c.txt -d "user=admin&password=admin" http://127.0.0.1:5000/login -o /dev/null
           for p in / /inbox /tickets /shipments /invoices /invoices/new /assets /stock /products /customers \
                    /contracts /notifications /settings /branding /license /support /track/79034111122 \
-                   /rmas /rmas/1 /rmas/3 /vendors /users /region /account /tickets/1/jobsheet; do
+                   /rmas /rmas/1 /rmas/3 /vendors /users /region /account /tickets/1/jobsheet \
+                   /my-jobs /board /reports /payments/due /system /import /feedback /tickets/1/sign/intake \
+                   /reports/tickets.csv /import/template.csv; do
             code=$(curl -s -o /dev/null -w "%{http_code}" -c c.txt -b c.txt "http://127.0.0.1:5000$p")
             echo "$code $p"; [ "$code" = "200" ] || exit 1
           done
@@ -73,6 +75,13 @@ jobs:
           curl -fs -c s.txt -b s.txt -d "user=meena&password=demo1234" http://127.0.0.1:5000/login -o /dev/null
           code=$(curl -s -o /dev/null -w "%{http_code}" -c s.txt -b s.txt http://127.0.0.1:5000/license)
           echo "sales -> /license: $code"; [ "$code" = "302" ]
+      - name: Backup, self-check and customer portal
+        run: |
+          curl -fs -c c.txt -b c.txt -X POST http://127.0.0.1:5000/system/backup -o /dev/null
+          python run.py --check
+          python run.py --backup
+          ls -la instance/backups || true
+          f=$(ls instance/backups/*.db.gz | head -1); flask --app app verify-backup "$f" | grep -q "OK"
       - name: A WhatsApp message becomes a ticket
         run: |
           curl -fs -X POST http://127.0.0.1:5000/webhooks/whatsapp -H "Content-Type: application/json" -d '{"entry":[{"changes":[{"value":{"contacts":[{"wa_id":"919876543210","profile":{"name":"CI"}}],"messages":[{"from":"919876543210","id":"ci-1","type":"text","text":{"body":"DL5440A1 screen flickering"}}]}}]}]}'

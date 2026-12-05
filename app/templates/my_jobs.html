@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}My jobs{% endblock %}
+{% block content %}
+<h1>{{ 'My jobs' if who == session.user else 'Jobs for ' ~ who }}</h1>
+<p class="sub">{{ rows|length }} open · <a href="{{ url_for('ui.board') }}" target="_blank">Workshop board for a TV screen</a>
+  · Show jobs for <form style="display:inline" method="get"><select name="user" onchange="this.form.submit()">{% for u in users %}<option {{ 'selected' if u.username == who }}>{{ u.username }}</option>{% endfor %}</select></form></p>
+<div class="grid g2">
+  <div class="panel"><h2>Open jobs</h2>
+    <table><tr><th>Ticket</th><th>Customer / item</th><th>Status</th><th>Due</th></tr>
+    {% for t in rows %}<tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a></td><td>{{ t.customer or '' }}<br><span class="muted">{{ t.serial or '' }} {{ t.subject }}</span></td>
+      <td>{{ STATUS_LABELS.get(t.status, t.status) }}</td>
+      <td>{% if t.due_date %}<span class="badge {{ 'b-bad' if t.due_date < today else 'b-warn' if t.due_date == today else '' }}">{{ t.due_date }}</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No open jobs assigned.</td></tr>{% endfor %}</table></div>
+  <div class="panel"><h2>Team workload</h2>
+    <table><tr><th>Who</th><th>Open</th><th>Late</th></tr>{% for w in workload %}<tr><td><a href="?user={{ w.who }}">{{ w.who }}</a></td><td>{{ w.n }}</td><td>{% if w.late %}<span class="badge b-bad">{{ w.late }}</span>{% endif %}</td></tr>{% endfor %}</table>
+    <h2 style="margin-top:14px">Timers running now</h2>
+    <table>{% for r in running %}<tr><td>{{ r.username }}</td><td><a href="{{ url_for('ui.ticket', tid=r.ticket_id) }}">{{ r.number }}</a></td><td class="muted">since {{ r.started_at[11:16] }}</td></tr>
+    {% else %}<tr><td class="muted">None.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

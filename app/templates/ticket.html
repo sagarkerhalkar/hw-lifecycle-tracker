@@ -30,6 +30,29 @@
         <p><button class="secondary">Save inspection</button> <a class="btn secondary" href="{{ url_for('ui.jobsheet', tid=t.id) }}" target="_blank">Print job sheet</a></p></form>
     </div>
     {% if next_statuses %}
+    <div class="panel"><h2>Who, when, time and proof</h2>
+      <form method="post" action="{{ url_for('ui.ticket_assign', tid=t.id) }}" class="row" style="align-items:end">
+        <div><label>Assigned to</label><select name="assigned_to"><option value="">- nobody -</option>{% for u in staff %}<option value="{{ u.username }}" {{ 'selected' if u.username == t.assigned_to }}>{{ u.name or u.username }}</option>{% endfor %}</select></div>
+        <div><label>Due date</label><input type="date" name="due_date" value="{{ t.due_date or '' }}"></div>
+        <div style="flex:0"><button class="secondary">Save</button></div></form>
+      <div class="row" style="align-items:end;margin-top:8px">
+        <form method="post" action="{{ url_for('ui.ticket_timer', tid=t.id) }}" style="flex:0">
+          {% if my_timer %}<input type="hidden" name="action" value="stop"><button>Stop timer (since {{ my_timer.started_at[11:16] }})</button>
+          {% else %}<input type="hidden" name="action" value="start"><button class="secondary">Start timer</button>{% endif %}</form>
+        <form method="post" action="{{ url_for('ui.ticket_timer', tid=t.id) }}" class="row" style="align-items:end">
+          <input type="hidden" name="action" value="add"><div><label>or add minutes</label><input name="minutes" type="number" min="1" style="width:80px"></div>
+          <div><label>What was done</label><input name="note"></div><div style="flex:0"><button class="secondary">Add</button></div></form></div>
+      <p class="muted">Time on this job: <b>{{ (minutes // 60) }} h {{ minutes % 60 }} min</b>{% for e in time_entries[-3:] %} · {{ e.username }} {{ e.minutes or 'running' }}{{ ' min' if e.minutes }}{% endfor %}</p>
+      <form method="post" action="{{ url_for('ui.ticket_files', tid=t.id) }}" enctype="multipart/form-data" class="row" style="align-items:end">
+        <div><label>Photos (condition, sticker, damage) or PDF</label><input type="file" name="files" accept="image/*,.pdf" capture="environment" multiple></div>
+        <div><label>Label</label><input name="label" placeholder="e.g. scratches on lid"></div><div style="flex:0"><button class="secondary">Upload</button></div></form>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">{% for f in files %}
+        <a href="{{ url_for('ui.ticket_file', tid=t.id, fid=f.id) }}" target="_blank" title="{{ f.label }} · {{ f.actor }} {{ f.created_at[:16] }}" style="text-align:center;font-size:11px">
+          {% if f.kind == 'document' %}<span class="badge">PDF</span>{% else %}<img src="{{ url_for('ui.ticket_file', tid=t.id, fid=f.id) }}" alt="" style="height:64px;border-radius:6px;border:1px solid #ddd;{{ 'background:#fff' if f.kind.startswith('signature') }}">{% endif %}
+          <br>{{ 'Signed in: ' if f.kind == 'signature_intake' else 'Signed out: ' if f.kind == 'signature_handover' else '' }}{{ (f.label or '')[:18] }}</a>{% endfor %}</div>
+      <p style="margin-top:8px"><a class="btn secondary" href="{{ url_for('ui.ticket_sign', tid=t.id, stage='intake') }}">Customer signs: item received</a>
+        <a class="btn secondary" href="{{ url_for('ui.ticket_sign', tid=t.id, stage='handover') }}">Customer signs: item handed back</a></p>
+    </div>
     <div class="panel"><h2>Move to next step <span class="muted">(customer is notified)</span></h2>
       <form method="post"><input type="hidden" name="action" value="status">
         <div class="row"><div><label>New status</label><select name="status" id="st" onchange="showExtra()">{% for s in next_statuses %}<option value="{{ s }}">{{ STATUS_LABELS[s] }}</option>{% endfor %}</select></div>

@@ -117,7 +117,12 @@ def dashboard():
     messages = all_("SELECT m.*, c.name customer FROM messages m LEFT JOIN customers c ON c.id = m.customer_id"
                     " WHERE m.direction = 'in' ORDER BY m.id DESC LIMIT 8")
     alerts = all_("SELECT * FROM notifications WHERE audience = 'team' ORDER BY id DESC LIMIT 8")
-    return render_template("dashboard.html", stats=stats, tickets=tickets, messages=messages, alerts=alerts)
+    from ..services import payments as P
+    from ..services import stock_alerts
+
+    due = P.outstanding()
+    return render_template("dashboard.html", stats=stats, tickets=tickets, messages=messages, alerts=alerts,
+                           low_stock=stock_alerts.low_stock(), due_n=len(due), due_total=sum(r["due"] for r in due))
 
 
 @bp.post("/jobs/run")
@@ -163,7 +168,14 @@ def customer(cid):
                            tickets=all_("SELECT * FROM tickets WHERE customer_id = ? ORDER BY id DESC", (cid,)),
                            invoices=all_("SELECT * FROM invoices WHERE customer_id = ? ORDER BY id DESC", (cid,)),
                            contracts=all_("SELECT k.*, p.name plan FROM contracts k JOIN plans p ON p.id = k.plan_id"
-                                          " WHERE k.customer_id = ?", (cid,)))
+                                          " WHERE k.customer_id = ?", (cid,)),
+                           due=_due_for(cid))
+
+
+def _due_for(cid):
+    from ..services import payments as P
+
+    return {r["id"]: r["due"] for r in P.outstanding(cid)}
 
 
 # ---------- assets ----------
@@ -260,9 +272,13 @@ def get_db_rollback():
 def invoice(iid):
     inv = one("SELECT i.*, c.name customer, c.gstin cgstin, c.address caddress, c.phone cphone FROM invoices i"
               " JOIN customers c ON c.id = i.customer_id WHERE i.id = ?", (iid,))
+    from ..services import payments as P
+
     return render_template("invoice.html", inv=inv,
                            lines=all_("SELECT * FROM invoice_lines WHERE invoice_id = ?", (iid,)),
-                           cfg=current_app.config)
+                           cfg=current_app.config, payments=P.for_invoice(iid), balance=P.balance(inv),
+                           pay_state=P.state(inv), methods=P.METHODS, upi=P.upi_link(inv), pay_link=P.pay_link(inv),
+                           today=today().isoformat())
 
 
 @bp.post("/invoices/<int:iid>/cancel")
@@ -453,7 +469,15 @@ def ticket(tid):
                            next_statuses=T.TRANSITIONS.get(t["status"], []), timeline=T.timeline(tid),
                            shipments=shipments, couriers=S.COURIERS,
                            invoices=all_("SELECT * FROM invoices WHERE ticket_id = ?", (tid,)),
-                           base_url=current_app.config["BASE_URL"].rstrip("/"))
+                           base_url=current_app.config["BASE_URL"].rstrip("/"), **_bench(tid))
+
+
+def _bench(tid):
+    from ..services import workshop as W
+
+    return {"staff": all_("SELECT username, name FROM users WHERE active = 1 ORDER BY username"),
+            "time_entries": W.time_entries(tid), "minutes": W.total_minutes(tid), "files": W.files(tid),
+            "my_timer": W.running_timer(tid, session.get("user"))}
 
 
 @bp.post("/tickets/<int:tid>/receipt")
@@ -656,9 +680,9 @@ def products():
         f = request.form
         if f.get("id"):
             kind, part_type, _ = A.category_defaults(f["category"])
-            run("UPDATE products SET brand=?, model=?, category=?, default_warranty_months=?, tracking=?, kind=?, part_type=?"
-                " WHERE id=?", (f["brand"], f["model"], f["category"], int(f.get("months") or 0), f["tracking"],
-                                kind, part_type, int(f["id"])))
+            run("UPDATE products SET brand=?, model=?, category=?, default_warranty_months=?, tracking=?, kind=?, part_type=?,"
+                " reorder_level=? WHERE id=?", (f["brand"], f["model"], f["category"], int(f.get("months") or 0), f["tracking"],
+                                               kind, part_type, max(0, int(f.get("reorder") or 0)), int(f["id"])))
             return _done("Product saved", "ui.products")
         A.get_or_create_product(f["brand"], f["model"], f["category"], int(f.get("months") or 0), f.get("tracking") or None)
         return _done("Product added", "ui.products")
@@ -761,7 +785,11 @@ def jobsheet(tid):
     t = T.get(tid)
     a = A.get_asset(t["asset_id"]) if t["asset_id"] else None
     p = A.get_product(a["product_id"]) if a else None
-    return render_template("jobsheet.html", t=t, a=a, p=p, c=A.get_customer(t["customer_id"]) if t["customer_id"] else None)
+    from ..services import workshop as W
+
+    sigs = {f["kind"]: f for f in W.files(tid) if f["kind"].startswith("signature_")}
+    return render_template("jobsheet.html", t=t, a=a, p=p, c=A.get_customer(t["customer_id"]) if t["customer_id"] else None,
+                           sigs=sigs, photos=[f for f in W.files(tid) if f["kind"] == "photo"])
 
 
 @bp.route("/vendors", methods=["GET", "POST"])
@@ -928,3 +956,6 @@ def region():
             return redirect(url_for("ui.region"))
         return _done("Country settings saved", "ui.region")
     return render_template("region.html", r=R.get(), fields=R.FIELDS, presets=R.PRESETS)
+
+
+from . import ui_more  # noqa: E402,F401  (registers the v1.3 screens on this blueprint)

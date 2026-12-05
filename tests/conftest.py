@@ -4,7 +4,8 @@ from app import create_app, util
 
 
 @pytest.fixture
-def app(tmp_path):
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("HWTRACK_DATA_DIR", str(tmp_path / "data"))  # backups, photos, logs stay inside the test
     app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.db"), "API_KEY": "test-key",
                       "SECRET_KEY": "test", "TELEGRAM_WEBHOOK_SECRET": "tg-secret"})
     with app.app_context():

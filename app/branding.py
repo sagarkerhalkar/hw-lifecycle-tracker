@@ -22,6 +22,8 @@ FIELDS = {
     "support_email": ("Support email", None, ""),
     "support_website": ("Website", None, ""),
     "invoice_footer": ("Invoice footer / terms", None, "Goods once sold will be serviced as per warranty terms."),
+    "upi_id": ("UPI ID for customer payments (India, e.g. shop@okhdfcbank)", None, ""),
+    "payment_link_template": ("Payment link for other countries - use {amount} and {invoice}", None, ""),
 }
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 LOGO_NAME = "logo"

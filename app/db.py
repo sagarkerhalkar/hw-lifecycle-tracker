@@ -49,17 +49,30 @@ MIGRATIONS = [
     ("vendor_rmas", "route", "TEXT NOT NULL DEFAULT 'via_shop'"),
     ("vendor_rmas", "return_to", "TEXT NOT NULL DEFAULT 'shop'"),
     ("vendor_rmas", "delivered_to_customer_at", "TEXT"),
+    ("tickets", "assigned_to", "TEXT"),
+    ("tickets", "due_date", "TEXT"),
+    ("customers", "portal_token", "TEXT"),
+    ("products", "reorder_level", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 
-def init_db(conn=None):
-    conn = conn or get_db()
-    # Older databases: add new columns first, so the indexes in schema.sql can be created.
+def _migrate(conn):
     for table, column, definition in MIGRATIONS:
         cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
         if cols and column not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def init_db(conn=None):
+    """Create or upgrade the database. Safe to run on every start, on any older version.
+
+    Older databases get new columns first (so indexes in schema.sql can be created); new databases get them after
+    the tables exist - so a fresh install and an upgraded one always end up with the same structure.
+    """
+    conn = conn or get_db()
+    _migrate(conn)
     conn.executescript(SCHEMA.read_text())
+    _migrate(conn)
     conn.commit()
 
 

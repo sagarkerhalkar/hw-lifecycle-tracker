@@ -51,9 +51,25 @@ def main():
     p.add_argument("--open", action="store_true", help="open the browser")
     p.add_argument("--jobs-every", type=int, default=int(os.environ.get("JOBS_EVERY_MINUTES", 15)),
                    help="minutes between scheduled checks (0 = off, use cron instead)")
+    p.add_argument("--backup", action="store_true", help="make a backup now and exit")
+    p.add_argument("--restore", metavar="FILE", help="restore a backup (.db.gz) and exit - stop the running app first")
+    p.add_argument("--check", action="store_true", help="run the self-check, print it and exit")
     a = p.parse_args()
 
     app = create_app()
+    if a.backup or a.restore or a.check:
+        from app.services import backup, system
+
+        with app.app_context():
+            if a.backup:
+                print("Backup saved:", backup.backup_dir() / backup.make_backup("command line"))
+            elif a.restore:
+                safety = backup.restore(a.restore)
+                print(f"Restored {a.restore}. Your previous data was saved as {safety}.")
+            else:
+                for name, level, detail in system.checks():
+                    print(f"  [{level.upper():4}] {name}: {detail}")
+        return
     if a.seed:
         from app.seed import seed
 

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Send feedback{% endblock %}
+{% block content %}
+<h1>Send feedback</h1>
+<p class="sub">Found a problem, or have an idea? It goes straight to the owner and the team.</p>
+<div class="grid g2">
+  <div class="panel"><form method="post">
+    <label>What is it?</label><select name="kind"><option value="bug">Something is wrong</option><option value="idea" selected>An idea</option><option value="praise">Something I like</option></select>
+    <label>Which page</label><input name="page" value="{{ page }}">
+    <label>Tell us</label><textarea name="message" rows="6" required placeholder="What did you do, what happened, what did you expect?"></textarea>
+    <p><button>Send</button></p></form></div>
+  <div class="panel"><h2>What I sent before</h2>
+    <table>{% for f in mine %}<tr><td><span class="badge">{{ f.kind }}</span></td><td>{{ f.message }}<br><span class="muted">{{ f.created_at[:16] }}</span></td></tr>
+    {% else %}<tr><td class="muted">Nothing yet.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

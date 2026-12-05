@@ -21,6 +21,12 @@ and any device, online or offline.
 | **Issues from any channel** | WhatsApp, Telegram, email, Google Chat, web form, health agent and a generic API all feed **one inbox and one bot**. It recognises the customer, finds the device, opens or updates the ticket, and answers STATUS, APPROVE / DECLINE, WARRANTY and RENEW, all on the channel the customer used. [How it works](docs/ISSUE_INTAKE.md) |
 | **Repair & replacement** | Status workflow from pickup to closure, cover check, quote approval by chat, swap with new serial, service invoice, SLA alerts, delivery confirmation and rating. Received-and-inspected checklist and printable job sheet. |
 | **Vendor side (RMA)** | **Four routes for any part or device**: shop repairs, shop replaces from stock, via the shop to the distributor / brand, or the customer goes **directly to the service centre** while the shop follows up; the centre returns to the customer or the shop. Customer ticket and vendor RMA linked, **both warranties compared**, every stage dated, six courier legs tracked, data consent for storage, credit notes, vendor scorecard, overdue reminders to the vendor and the customer. [Repair flow](docs/REPAIR_FLOW.md) |
+| **Customer portal** | One private link per customer (sent from the customer page, or the customer sends PORTAL on WhatsApp): devices with warranty / AMC status, tickets, invoices, **pay by UPI** (QR) or any gateway link, approve estimates, report a problem with photos, register a product bought elsewhere. Works on any phone. |
+| **Payments** | Record full or part payments (cash, UPI, card, bank, cheque) with receipts to the customer; balance on every invoice; payments-due list; automatic, polite reminders. |
+| **Bench work** | Assign jobs with due dates, start/stop timers, *My jobs*, a workshop TV board; photos of the item at receipt; customer **signature on a phone or tablet** when handing in and taking back, printed on the job sheet. |
+| **Reports** | Sales, collected, still to collect, turnaround, where issues come from, cover mix, most faulty models, top customers, vendor turnaround and rejections, technician hours, warranty at our cost; CSV for Excel / accounting. |
+| **Moving in** | Import a shop's existing customers and devices from Excel / CSV (no duplicates when re-run); low-stock alerts by reorder level. |
+| **Reliability** | Daily automatic backups (database + photos) with an off-site copy, one-command restore with a safety copy first, a **System** page that checks itself every 15 minutes, error references for support, staff feedback button, logs. |
 | **Staff and countries** | Staff logins with roles (owner, manager, service, sales, viewer). Country settings for currency, tax (GST, VAT, sales tax), tax ID label and phone code, with presets for India, UAE, Saudi Arabia, UK, Eurozone, US, Singapore and Australia. |
 | **Courier tracking** | Auto-detects the courier from the AWB or a **photo of the receipt (OCR)**; tracks via courier webhook, AfterShip / TrackCourier.io, a **no-login update link for delivery partners**, and customer YES / NO confirmation, so couriers **without an API** are covered too. Alerts when an AWB is not found, a shipment is stuck or late, or a delivery fails. |
 | **Health monitoring** | Agents post disk / battery / temperature to the API; problems open a ticket and tell the customer before the device fails. |
@@ -51,6 +57,8 @@ Other ways to install (Windows installer, Docker, executables, offline): [docs/I
 | ![New invoice](docs/screenshots/invoice-new.png) **Manual invoice with serials and plans** | ![Asset](docs/screenshots/asset-history.png) **Asset: warranty, tickets, health, history** |
 | ![Tracking](docs/screenshots/customer-tracking.png) **Customer tracking page** | ![Setup](docs/screenshots/channels-setup.png) **Channels & setup** |
 | ![RMA](docs/screenshots/rma-via-shop.png) **Vendor RMA: customer side and vendor side** | ![Direct](docs/screenshots/rma-direct-service-centre.png) **Customer sent directly to the brand's service centre** |
+| ![Portal](docs/screenshots/portal-phone-top.png) **Customer portal on a phone** | ![Bench](docs/screenshots/ticket-bench.png) **Ticket: assignment, timer, photos, signatures** |
+| ![Reports](docs/screenshots/reports.png) **Reports** | ![System](docs/screenshots/system.png) **System health and backups** |
 | ![Staff](docs/screenshots/staff-logins.png) **Staff logins with roles** | ![Country](docs/screenshots/country-settings.png) **Country settings: currency, tax, phone** |
 | ![Device with parts](docs/screenshots/device-parts.png) **Device with parts and part replacements** | ![Stock inward](docs/screenshots/stock-inward.png) **Stock inward: distributor list, photo, scanner** |
 | ![Part replacement](docs/screenshots/ticket-part-replace.png) **Replace a part on a ticket** | ![Labels](docs/screenshots/labels.png) **Printed tags: barcode + QR** |
@@ -61,6 +69,8 @@ Other ways to install (Windows installer, Docker, executables, offline): [docs/I
 
 | Document | What's inside |
 |---|---|
+| [docs/TESTING.md](docs/TESTING.md) | **Start here**: run it on your computer, a 45-minute test walk-through, phone testing, a 4-week pilot plan with customers |
+| [docs/COMPARISON.md](docs/COMPARISON.md) | Feature comparison with RepairShopr, RepairDesk, Orderry, warranty / RMA platforms and Indian job-sheet apps; gaps; price points |
 | [docs/REPAIR_FLOW.md](docs/REPAIR_FLOW.md) | Four repair routes, six courier legs, customer and vendor stages, two warranties, follow-up, examples by item |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Every request from the owner in clear English, matched to where it is handled |
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | Diagrams: whole flow, adding hardware with invoices, serial capture, parts, part replacement, small items, warranty logic |

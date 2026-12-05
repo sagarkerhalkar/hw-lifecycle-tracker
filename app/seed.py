@@ -2,7 +2,7 @@
 WhatsApp / email / the health agent, and a courier shipment in progress."""
 from datetime import timedelta
 
-from .db import commit, one, run
+from .db import all_, commit, one, run
 from .services import assets as A
 from .services import health, intake, invoicing
 from .services import shipping as S
@@ -151,6 +151,28 @@ def seed():
     for uname, name, role in (("ravi", "Ravi (service)", "service"), ("meena", "Meena (sales)", "sales")):
         if not U.by_name(uname):
             U.create(uname, "demo1234", role, name)
+
+    # v1.3 demo: jobs assigned with due dates and time logged, payments, reorder levels, portal link, UPI ID
+    from .db import set_setting
+    from .services import payments as P
+    from .services import workshop as W
+
+    set_setting("upi_id", "yourshop@okhdfcbank")
+    open_t = all_("SELECT id FROM tickets WHERE status NOT IN ('closed', 'delivered', 'cancelled') ORDER BY id")
+    for i, row in enumerate(open_t):
+        W.assign(row["id"], "ravi" if i % 2 == 0 else "admin", (d + timedelta(days=i - 1)).isoformat(), "demo")
+    if open_t:
+        W.add_time(open_t[0]["id"], "ravi", 50, "Diagnosis and memory test")
+    first_inv = all_("SELECT * FROM invoices WHERE status != 'cancelled' ORDER BY id LIMIT 3")
+    if first_inv:
+        P.record(first_inv[0]["id"], first_inv[0]["total"], "bank", "NEFT-88213", actor="demo", notify_customer=False)
+    if len(first_inv) > 1:
+        P.record(first_inv[1]["id"], round(first_inv[1]["total"] / 2, 2), "upi", "UPI-4471", actor="demo",
+                 notify_customer=False)
+    run("UPDATE products SET reorder_level = 5 WHERE part_type IN ('ram', 'ssd')")
+    from .services import portal as PT
+
+    PT.token_for(clinic)
 
     # A message from an unknown number
     intake.process({"channel": "telegram", "address": "777888999", "display_name": "Unknown user",

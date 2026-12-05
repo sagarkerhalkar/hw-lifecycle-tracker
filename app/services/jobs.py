@@ -3,7 +3,7 @@ or press 'Run checks now' on the dashboard."""
 from datetime import timedelta
 
 from ..db import all_, commit, one, run
-from ..util import money, now, parse_date, today
+from ..util import money, now, now_s, parse_date, today
 from . import notify
 from . import shipping as S
 from . import tickets as T
@@ -88,5 +88,17 @@ def run_all():
         summary["emails_read"] = poll_email()
     except Exception as exc:  # mailbox down should not stop other checks
         summary["emails_read"] = f"error: {exc}"
+    from . import backup, payments, stock_alerts
+
+    summary["low_stock_alerts"] = stock_alerts.check()
+    summary["payment_reminders"] = payments.reminders()
+    try:
+        summary["backup"] = backup.auto_backup()
+    except Exception as exc:  # a full disk must not stop the other checks; the System page shows it
+        summary["backup"] = f"error: {exc}"
+        notify.team_event("backup_failed", {"error": str(exc)}, dedupe_key=f"bkfail:{today()}")
+    from ..db import set_setting
+
+    set_setting("jobs_last_run", now_s())
     commit()
     return summary

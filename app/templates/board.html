@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}<title>Workshop board</title><meta http-equiv="refresh" content="60">
+<style>body{background:#0f172a;color:#e2e8f0}.cols{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:12px}
+.col h2{font-size:15px;color:#94a3b8;margin:0 0 8px}.card{background:#1e293b;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.card b{font-size:15px;color:#fff}.late{border-left:4px solid #ef4444}.who{color:#93c5fd}</style></head>
+<body><div style="padding:10px 14px;font-size:20px;font-weight:600">{{ company }} · Workshop board <span style="font-size:13px;color:#94a3b8">updates every minute</span></div>
+<div class="cols">{% for k, label in cols %}<div class="col"><h2>{{ label }} ({{ data[k]|length }})</h2>
+  {% for t in data[k] %}<div class="card {{ 'late' if t.due_date and t.due_date < today }}"><b>{{ t.number }}</b> {{ t.customer or '' }}<br>{{ t.subject[:60] }}<br>
+    <span class="who">{{ t.assigned_to or 'unassigned' }}</span>{% if t.due_date %} · due {{ t.due_date }}{% endif %}</div>{% endfor %}</div>{% endfor %}</div>
+</body></html>

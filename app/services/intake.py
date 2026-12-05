@@ -37,7 +37,8 @@ MENU = ("Hi{name}! This is {company} support. You can:\n"
         "- Describe a problem (e.g. 'Laptop SN ABC123 not charging') to open a ticket\n"
         "- Send STATUS to see your open tickets\n"
         "- Send WARRANTY <serial> to check cover\n"
-        "- Send a ticket number (e.g. TKT-00012) for its latest update")
+        "- Send a ticket number (e.g. TKT-00012) for its latest update\n"
+        "- Send PORTAL for your devices, warranty, invoices and payments")
 
 
 # ---------- conversation state ----------
@@ -97,6 +98,8 @@ def classify(text):
         return "renew"
     if t.startswith("backup done") or t.startswith("wipe ok"):
         return "consent"
+    if t in ("portal", "my devices", "my account", "account", "my invoices", "pay", "payment", "bill") or t.startswith("portal"):
+        return "portal"
     if t.startswith("warranty") or "warranty status" in t:
         return "warranty"
     if m:
@@ -272,6 +275,17 @@ def _warranty(ctx):
             "customer_id": c["id"]}
 
 
+def _portal(ctx):
+    c = ctx["customer"]
+    if not c or not c["verified"]:
+        return {"reply": "We could not find your account for this number. Reply with the serial number of a device "
+                         "you bought from us, or call us, and we will link you."}
+    from . import portal
+
+    return {"reply": notify.render(notify.CUSTOMER_TEMPLATES, "portal_link",
+                                   {"portal_url": portal.url_for_customer(c["id"])}), "customer_id": c["id"]}
+
+
 def _unclear(ctx):
     if ctx["msg"].get("media_ref"):
         return _issue(ctx)
@@ -407,5 +421,5 @@ def _continue(state, data, ctx):
 HANDLERS = {
     "greeting": _greeting, "status": _status, "ticket_status": _ticket_status, "approve": _approve,
     "decline": _decline, "renew": _renew, "consent": _consent, "warranty": _warranty, "issue": _issue, "unclear": _unclear,
-    "empty": _unclear,
+    "empty": _unclear, "portal": _portal,
 }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}<title>Sign {{ t.number }}</title>
+<style>canvas{border:2px dashed #94a3b8;border-radius:8px;width:100%;height:220px;touch-action:none;background:#fff}</style></head>
+<body><div class="public" style="max-width:640px"><div class="panel">
+  <h1>{{ 'Hand-over of your item' if stage == 'handover' else 'Item received for service' }}</h1>
+  <p><b>{{ t.number }}</b> · {{ c.name if c else '' }} · {{ a.serial if a else '' }}<br>{{ t.subject }}</p>
+  {% if stage == 'intake' %}<p class="muted" style="font-size:13px">Received with: {{ t.accessories or 'item only' }}. Condition: {{ t.condition_notes or 'as seen' }}.
+    I agree that data on storage may be erased during repair or replacement and that I have kept a backup. Physical, liquid and burn damage and tampered seals are not covered by warranty.</p>
+  {% else %}<p class="muted" style="font-size:13px">I have received my item back in working order{% if t.accessories %} with: {{ t.accessories }}{% endif %}.</p>{% endif %}
+  {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+  <form method="post" onsubmit="document.getElementById('sig').value = drawn ? cv.toDataURL('image/png') : ''">
+    <label>Name of the person signing</label><input name="signer" required value="{{ c.name if c else '' }}">
+    <label>Sign here with a finger, stylus or mouse</label><canvas id="cv"></canvas>
+    <input type="hidden" name="signature" id="sig">
+    <p><button>Save signature</button> <button type="button" class="secondary" onclick="clr()">Clear</button>
+      <a href="{{ url_for('ui.ticket', tid=t.id) }}">Cancel</a></p></form>
+</div></div>
+<script>
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let drawn = false, down = false;
+function size(){ const r = cv.getBoundingClientRect(); cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = '#111'; }
+size();
+function pos(e){ const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cv.addEventListener('pointerdown', e => { down = true; ctx.beginPath(); ctx.moveTo(...pos(e)); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!down) return; ctx.lineTo(...pos(e)); ctx.stroke(); drawn = true; });
+cv.addEventListener('pointerup', () => down = false);
+function clr(){ ctx.clearRect(0, 0, cv.width, cv.height); drawn = false; }
+</script></body></html>

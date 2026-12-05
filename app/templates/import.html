@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Import data{% endblock %}
+{% block content %}
+<h1>Import existing customers and devices</h1>
+<p class="sub">For a new shop moving in: one Excel or CSV file, one row per device. Customers are matched by phone, email or name, so importing the same file twice does not create duplicates.</p>
+<div class="grid g2">
+  <div class="panel"><form method="post" enctype="multipart/form-data">
+    <label>File (.xlsx or .csv)</label><input type="file" name="file" accept=".csv,.xlsx,.xlsm" required>
+    <p><button>Import</button> <a href="{{ url_for('ui.import_template') }}">Download the template</a></p></form>
+    {% if result %}<h2>Result</h2><p><b>{{ result.customers }}</b> new customer(s), <b>{{ result.devices }}</b> device(s) added.</p>
+      {% if result.errors %}<p class="muted">{{ result.errors|length }} row(s) skipped:</p><ul>{% for e in result.errors[:50] %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}{% endif %}</div>
+  <div class="panel"><h2>Columns</h2><table>
+    <tr><td><b>name</b></td><td>Customer name (required)</td></tr><tr><td>phone, email</td><td>Used for WhatsApp / email updates and matching</td></tr>
+    <tr><td>tax_id</td><td>{{ region.tax_id_label }}</td></tr><tr><td>address</td><td></td></tr>
+    <tr><td>brand, model, category, serial</td><td>The device (leave empty for a customer without devices)</td></tr>
+    <tr><td>purchase_date</td><td>YYYY-MM-DD or DD-MM-YYYY; warranty starts from here</td></tr>
+    <tr><td>warranty_months</td><td>Manufacturer warranty length</td></tr><tr><td>amc_until</td><td>If the device is under AMC, the end date</td></tr></table></div>
+</div>
+{% endblock %}

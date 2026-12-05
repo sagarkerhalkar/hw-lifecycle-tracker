@@ -364,3 +364,57 @@ CREATE TABLE IF NOT EXISTS users (
     last_login TEXT,
     created_at TEXT NOT NULL
 );
+
+-- v1.3: payments, technician time, ticket files and signatures, errors, feedback
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    amount REAL NOT NULL,
+    method TEXT NOT NULL DEFAULT 'cash',      -- cash | upi | card | bank | cheque | online | other
+    reference TEXT,
+    paid_on TEXT NOT NULL,
+    actor TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id);
+
+CREATE TABLE IF NOT EXISTS ticket_time (
+    id INTEGER PRIMARY KEY,
+    ticket_id INTEGER NOT NULL REFERENCES tickets(id),
+    username TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    minutes INTEGER,
+    note TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_time_ticket ON ticket_time(ticket_id);
+
+CREATE TABLE IF NOT EXISTS ticket_files (
+    id INTEGER PRIMARY KEY,
+    ticket_id INTEGER NOT NULL REFERENCES tickets(id),
+    kind TEXT NOT NULL DEFAULT 'photo',       -- photo | document | signature_intake | signature_handover
+    filename TEXT NOT NULL,
+    label TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_files_ticket ON ticket_files(ticket_id);
+
+CREATE TABLE IF NOT EXISTS app_errors (
+    id INTEGER PRIMARY KEY,
+    ref TEXT NOT NULL,
+    path TEXT,
+    error TEXT,
+    trace TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY,
+    username TEXT,
+    page TEXT,
+    kind TEXT NOT NULL DEFAULT 'idea',        -- bug | idea | praise
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);

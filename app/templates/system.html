@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}System & backups{% endblock %}
+{% block content %}
+<h1>System &amp; backups <span class="badge {{ 'b-good' if overall == 'ok' else 'b-warn' if overall == 'warn' else 'b-bad' }}">{{ {'ok':'All good','warn':'Needs attention','fail':'Problem'}[overall] }}</span></h1>
+<p class="sub">The app checks itself every 15 minutes. Data folder: <code>{{ data_dir }}</code></p>
+<div class="grid g2">
+  <div class="panel"><h2>Health checks</h2>
+    <table>{% for name, level, detail in results %}<tr><td><b>{{ name }}</b></td>
+      <td><span class="badge {{ 'b-good' if level == 'ok' else 'b-warn' if level == 'warn' else 'b-bad' }}">{{ level }}</span></td><td class="muted">{{ detail }}</td></tr>{% endfor %}</table>
+  </div>
+  <div class="panel"><h2>Backups</h2>
+    <p class="muted">A backup is made automatically every day and the newest 14 are kept. Copy them to a second disk or a synced cloud folder with <code>BACKUP_COPY_TO</code>.
+      To restore: stop the app, then run <code>python run.py --restore &lt;file&gt;</code> (a safety copy of the current data is made first).</p>
+    <form method="post" action="{{ url_for('ui.system_backup') }}"><button>Back up now</button></form>
+    <table style="margin-top:10px">{% for b in backups %}<tr><td>{% if role == 'owner' %}<a href="{{ url_for('ui.system_backup_download', name=b.name) }}">{{ b.name }}</a>{% else %}{{ b.name }}{% endif %}</td>
+      <td class="muted">{{ '%.1f'|format(b.size / 1e6) }} MB</td><td class="muted">{{ b.at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{% if b.files and role == 'owner' %}<a href="{{ url_for('ui.system_backup_download', name=b.files) }}">photos &amp; logo</a>{% endif %}</td></tr>
+    {% else %}<tr><td class="muted">No backups yet.</td></tr>{% endfor %}</table>
+  </div>
+</div>
+<div class="grid g2">
+  <div class="panel"><h2>Recent errors</h2>
+    <table>{% for e in errors %}<tr><td><b>{{ e.ref }}</b><br><span class="muted">{{ e.created_at[:16] }}</span></td><td>{{ e.path or '' }}<br><span class="muted">{{ e.error }}</span></td></tr>
+    {% else %}<tr><td class="muted">No errors recorded.</td></tr>{% endfor %}</table>
+    <p class="muted">Full details are in <code>logs/app.log</code> in the data folder.</p></div>
+  <div class="panel"><h2>Feedback from staff</h2>
+    <table>{% for f in feedback %}<tr><td><span class="badge {{ 'b-bad' if f.kind == 'bug' else 'b-good' if f.kind == 'praise' else '' }}">{{ f.kind }}</span></td>
+      <td>{{ f.message }}<br><span class="muted">{{ f.username }} · {{ f.created_at[:16] }} · {{ f.page }}</span></td></tr>
+    {% else %}<tr><td class="muted">No feedback yet.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

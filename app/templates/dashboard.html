@@ -13,6 +13,9 @@
   <a class="stat" href="{{ url_for('ui.assets_list') }}"><div class="n">{{ stats.assets }}</div><div class="l">Assets tracked</div></a>
   <a class="stat" href="{{ url_for('ui.contracts') }}"><div class="n">{{ stats.expiring }}</div><div class="l">Cover ending in 30 days</div></a>
   <a class="stat" href="{{ url_for('ui.invoices') }}"><div class="n">{{ stats.missing_serials }}</div><div class="l">Invoice lines missing serials</div></a>
+  <a class="stat" href="{{ url_for('ui.outstanding') }}"><div class="n">{{ due_total|money }}</div><div class="l">To collect ({{ due_n }} invoices)</div></a>
+  <a class="stat" href="{{ url_for('ui.products') }}"><div class="n">{{ low_stock|length }}</div><div class="l">Products below reorder level</div></a>
+  <a class="stat" href="{{ url_for('ui.my_jobs') }}"><div class="n">&#9654;</div><div class="l">My jobs</div></a>
   <a class="stat" href="{{ url_for('ui.invoice_new') }}"><div class="n">+</div><div class="l">New invoice</div></a>
 </div>
 <div class="grid g2">

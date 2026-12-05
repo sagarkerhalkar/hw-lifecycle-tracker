@@ -26,6 +26,14 @@ hw-lifecycle-tracker/
 │   │   ├── vendor_rma.py       vendor side of a repair: four routes, RMA stages, both warranties, advance
 │   │   │                       replacement, credit, data consent, direct service-centre legs, overdue follow-up
 │   │   ├── users.py            staff logins, password hashes, roles and permissions, licence user limit
+│   │   ├── payments.py         payments, balances, UPI / gateway pay links, reminders
+│   │   ├── portal.py           customer portal links, devices view, product registration
+│   │   ├── workshop.py         assignment, due dates, timers, photos, signatures
+│   │   ├── reports.py          owner's figures and CSV exports
+│   │   ├── importer.py         existing customers and devices from Excel / CSV
+│   │   ├── stock_alerts.py     reorder levels and low-stock alerts
+│   │   ├── backup.py           automatic backups, off-site copy, verify, restore
+│   │   └── system.py           self-check, error capture with references
 │   │   ├── shipping.py         shipments, courier detection, tracking providers, alerts, receipt OCR
 │   │   ├── intake.py           omnichannel bot: message -> customer -> intent -> ticket / reply
 │   │   ├── notify.py           notification hub: templates, channel routing, de-duplication, log
@@ -292,6 +300,16 @@ sequenceDiagram
 | `sla_check` | Team alert for tickets due within 6 hours |
 | `expire_contracts` | Marks ended contracts expired |
 | `poll_email` | Reads the support mailbox over IMAP and feeds the intake bot |
+
+## Reliability
+
+- **Backups**: the scheduler copies the live database with SQLite's online backup API (safe while running),
+  compresses it, zips photos and logo alongside, keeps the newest `BACKUP_KEEP`, and copies to `BACKUP_COPY_TO`.
+  `python run.py --restore <file>` checks the file first and saves the current data before swapping it in.
+- **Upgrades**: `db.init_db()` runs on every start. New columns are added before and after the tables are created,
+  so a fresh install and an upgrade from any older version end with the same structure (tested).
+- **Errors**: any unexpected error is stored with a 6-character reference (shown to the user) and written to
+  `logs/app.log`. The System page lists errors, failed messages, backup age, scheduler, disk and security warnings.
 
 ## Staff roles
 

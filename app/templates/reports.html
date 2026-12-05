@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+<form class="row" method="get" style="max-width:760px;align-items:end">
+  <div><label>From</label><input type="date" name="start" value="{{ start }}"></div><div><label>To</label><input type="date" name="end" value="{{ end }}"></div>
+  <div style="flex:0"><button>Show</button></div>
+  <div class="muted">{% for name, (a, b) in presets.items() %}<a href="?start={{ a }}&end={{ b }}">{{ name }}</a>{{ ' · ' if not loop.last }}{% endfor %}</div></form>
+<div class="grid g4" style="margin-top:12px">
+  <div class="panel stat"><div class="n">{{ s.sales.total|money }}</div><div class="l">Sales ({{ s.sales.n }} invoices)</div></div>
+  <div class="panel stat"><div class="n">{{ (s.service.total + s.contracts.total)|money }}</div><div class="l">Service {{ s.service.total|money }} · AMC/EW {{ s.contracts.total|money }}</div></div>
+  <div class="panel stat"><div class="n">{{ s.collected.total|money }}</div><div class="l">Collected ({{ s.collected.n }} payments)</div></div>
+  <div class="panel stat"><div class="n">{{ s.due_total|money }}</div><div class="l"><a href="{{ url_for('ui.outstanding') }}">Still to collect (all time)</a></div></div>
+</div>
+<div class="grid g4">
+  <div class="panel stat"><div class="n">{{ s.tickets_opened }}</div><div class="l">Tickets opened</div></div>
+  <div class="panel stat"><div class="n">{{ s.tickets_closed }}</div><div class="l">Tickets closed</div></div>
+  <div class="panel stat"><div class="n">{{ '%.1f'|format(s.tat.avg_days or 0) }} d</div><div class="l">Average turnaround (longest {{ '%.0f'|format(s.tat.max_days or 0) }} d)</div></div>
+  <div class="panel stat"><div class="n">{{ '%.1f'|format(s.ratings.avg) if s.ratings.avg else '-' }}</div><div class="l">Customer rating out of 5 ({{ s.ratings.n }})</div></div>
+</div>
+<div class="grid g3">
+  <div class="panel"><h2>Where issues came from</h2><table>{% for r in s.by_channel %}<tr><td>{{ r.channel }}</td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table>
+    <h2 style="margin-top:12px">Cover on tickets</h2><table>{% for r in s.by_cover %}<tr><td>{{ COVERAGE_LABELS.get(r.coverage, r.coverage) }}</td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
+  <div class="panel"><h2>Most faulty models</h2><table>{% for r in s.faulty_models %}<tr><td>{{ r.brand }} {{ r.model }}<br><span class="muted">{{ r.category }}</span></td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table>
+    <h2 style="margin-top:12px">Top customers</h2><table>{% for r in s.top_customers %}<tr><td>{{ r.name }}</td><td style="text-align:right">{{ r.total|money }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
+  <div class="panel"><h2>Payments by method</h2><table>{% for r in s.by_method %}<tr><td>{{ r.method }}</td><td>{{ r.n }}</td><td style="text-align:right">{{ r.total|money }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table>
+    <h2 style="margin-top:12px">Warranty at our cost</h2><p class="muted">Vendor RMAs where the customer was covered but the vendor was not.</p>
+    <table>{% for r in s.warranty_cost %}<tr><td>{{ r.number }}</td><td>{{ r.serial }}</td><td>{{ r.vendor }}</td></tr>{% else %}<tr><td class="muted">None - good.</td></tr>{% endfor %}</table></div>
+</div>
+<div class="grid g3">
+  <div class="panel"><h2>Vendors</h2><table><tr><th>Vendor</th><th>RMAs</th><th>Rejected</th><th>Avg days</th></tr>{% for r in s.vendors %}<tr><td>{{ r.name }}</td><td>{{ r.n }}</td><td>{{ r.rejected or 0 }}</td><td>{{ '%.1f'|format(r.tat) if r.tat else '-' }}</td></tr>{% else %}<tr><td colspan="4" class="muted">-</td></tr>{% endfor %}</table></div>
+  <div class="panel"><h2>Technicians</h2><table><tr><th>Who</th><th>Jobs worked</th><th>Hours</th></tr>{% for r in s.technicians %}<tr><td>{{ r.username }}</td><td>{{ r.tickets }}</td><td>{{ '%.1f'|format((r.minutes or 0) / 60) }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No time logged.</td></tr>{% endfor %}</table>
+    <h2 style="margin-top:12px">Closed by</h2><table>{% for r in s.closed_by_tech %}<tr><td>{{ r.who }}</td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
+  <div class="panel"><h2>Download for Excel / accounting</h2><ul>{% for name in exports %}<li><a href="{{ url_for('ui.report_csv', name=name, start=start, end=end) }}">{{ name.replace('_', ' ').title() }} (CSV)</a></li>{% endfor %}</ul></div>
+</div>
+{% endblock %}

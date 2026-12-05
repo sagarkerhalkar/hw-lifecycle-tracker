@@ -80,3 +80,12 @@ nav.side .ver { color: #64748b; font-size: 11px; margin: 14px 10px 0; }
 .tree { list-style: none; padding-left: 0; margin: 0; }
 .tree li { padding: 6px 0 6px 14px; border-left: 2px solid var(--line); margin-left: 6px; }
 .tree li.old { color: var(--muted); text-decoration: line-through; }
+
+/* phones: wide tables scroll sideways instead of being cut off */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 640px) {
+  .public { margin: 16px auto; }
+  .public table { font-size: 13px; }
+  .public .grid { grid-template-columns: 1fr; }
+  .public .stat .n { font-size: 22px; }
+}

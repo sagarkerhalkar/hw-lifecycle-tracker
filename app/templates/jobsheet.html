@@ -18,5 +18,9 @@
     Warranty does not cover physical damage, liquid damage, burnt parts or tampered seals. Track this job any time by sending
     "STATUS {{ t.number }}" on WhatsApp{% if brand.support_phone %} to {{ brand.support_phone }}{% endif %}.
     {% if brand.invoice_footer %}<br>{{ brand.invoice_footer }}{% endif %}</div>
-  <div class="sig"><div>Customer signature</div><div>Received by (shop)</div></div>
+  {% if photos %}<div class="box"><b>Photos at receipt:</b> {{ photos|length }} on file{% for f in photos[:6] %} <img src="{{ url_for('ui.ticket_file', tid=t.id, fid=f.id) }}" alt="" style="height:70px;margin:4px;border-radius:4px">{% endfor %}</div>{% endif %}
+  <div class="sig">
+    <div>{% if sigs.signature_intake %}<img src="{{ url_for('ui.ticket_file', tid=t.id, fid=sigs.signature_intake.id) }}" alt="" style="height:60px"><br>{{ sigs.signature_intake.label }} · {{ sigs.signature_intake.created_at[:16] }}<br>{% endif %}Customer signature (item received)</div>
+    <div>Received by (shop)</div>
+    <div>{% if sigs.signature_handover %}<img src="{{ url_for('ui.ticket_file', tid=t.id, fid=sigs.signature_handover.id) }}" alt="" style="height:60px"><br>{{ sigs.signature_handover.label }} · {{ sigs.signature_handover.created_at[:16] }}<br>{% endif %}Customer signature (item handed back)</div></div>
 </div></body></html>

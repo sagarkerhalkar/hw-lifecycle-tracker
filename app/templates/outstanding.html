@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Payments due{% endblock %}
+{% block content %}
+<h1>Payments due</h1>
+<p class="sub">{{ rows|length }} invoice(s), <b>{{ total|money }}</b> to collect. Customers can pay from their portal link; record each payment on the invoice.</p>
+<div class="panel">
+  <table><tr><th>Invoice</th><th>Date</th><th>Customer</th><th style="text-align:right">Total</th><th style="text-align:right">Due</th><th>Age</th></tr>
+  {% for r in rows %}
+  <tr><td><a href="{{ url_for('ui.invoice', iid=r.id) }}">{{ r.number }}</a></td><td>{{ r.invoice_date }}</td><td>{{ r.customer }}</td>
+    <td style="text-align:right">{{ r.total|money }}</td><td style="text-align:right"><b>{{ r.due|money }}</b></td>
+    <td>{% set d = days_between(r.invoice_date, today) %}<span class="badge {{ 'b-bad' if d > 30 else 'b-warn' if d > 7 else '' }}">{{ d }} days</span></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing due - every invoice is paid.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

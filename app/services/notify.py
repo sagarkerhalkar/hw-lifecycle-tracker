@@ -17,6 +17,11 @@ class _Safe(dict):
 
 
 CUSTOMER_TEMPLATES = {
+    "payment_received": "Thank you - {amount} received by {method} for invoice {invoice}. Balance due: {balance}.",
+    "payment_reminder": "Friendly reminder: {amount} is due on invoice {invoice} dated {date}. "
+                        "View and pay here: {portal_url}",
+    "portal_link": "Your {company} service page - devices, warranty, tickets, invoices and payments, "
+                   "all in one place: {portal_url}  (keep this link private)",
     "sale_registered": "Thank you for buying from {company}. Invoice {invoice}. Serial(s): {serials}. "
                        "Warranty valid till {warranty_end}. Message us here any time for support.",
     "ticket_created": "Ticket {ticket} created for {asset}. Issue: {subject}. Cover: {coverage}. "
@@ -27,7 +32,7 @@ CUSTOMER_TEMPLATES = {
                         "We are following up with {courier} and will update you.",
     "received": "We have received your {asset} for ticket {ticket}. Diagnosis will start now.",
     "diagnosed": "Ticket {ticket}: diagnosis done - {note}. Cover: {coverage}.",
-    "quote_sent": "Ticket {ticket}: this repair is not under cover. Estimate {amount} incl. GST. "
+    "quote_sent": "Ticket {ticket}: this repair is not under cover. Estimate {amount} incl. {tax_name}. "
                   "Reply APPROVE {ticket} to go ahead or DECLINE {ticket} to get it back unrepaired.",
     "sent_to_oem": "Ticket {ticket}: your {asset} is with our service partner. {note}",
     "vendor_update": "Ticket {ticket}: update from our service partner - {note}",
@@ -59,6 +64,11 @@ CUSTOMER_TEMPLATES = {
 }
 
 TEAM_TEMPLATES = {
+    "ticket_assigned": "Ticket {ticket} assigned to {user}: {subject} (due {due})",
+    "low_stock": "Low stock on {count} item(s): {items}",
+    "backup_failed": "BACKUP FAILED: {error} - open System in the app",
+    "product_registered": "{customer} registered {asset} {serial} (bought from {seller}) on the portal - please verify.",
+    "staff_feedback": "Feedback from {user} ({kind}) on {page}: {message}",
     "ticket_created": "New ticket {ticket} from {customer} via {channel}: {subject} ({asset}, cover: {coverage})",
     "shipment_stuck": "Shipment stuck: AWB {awb} ({courier}) on ticket {ticket} has no scan for {hours} h. Last: {last_event}",
     "awb_not_found": "AWB {awb} ({courier}) on ticket {ticket} has no tracking data {hours} h after booking - check the number.",
@@ -137,6 +147,9 @@ def render(templates, event, ctx):
     from ..branding import company_name
 
     ctx.setdefault("company", company_name())
+    from .. import region
+
+    ctx.setdefault("tax_name", region.get()["tax_name"])
     return templates.get(event, "{event}: {ticket}").format_map(_Safe(ctx, event=event))
 
 

@@ -360,6 +360,16 @@ EULA reviewed by a lawyer, and sign the Windows / macOS executables.
 
 Every request from the owner, in clear English, with where it is handled: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## 18. Market comparison, customer-facing features and reliability (v1.3)
+
+Compared with RepairShopr, RepairDesk, Orderry, warranty / RMA platforms and Indian job-sheet apps
+([COMPARISON.md](COMPARISON.md)), then built the gaps that matter most to dealers: customer portal, payments with UPI
+and reminders, bench work (assignment, timers, photos, signatures, TV board), reports, data import, low-stock alerts.
+Reliability built in: automatic backups with off-site copy and restore, self-check page, error references, staff
+feedback. Testing and pilot plan: [TESTING.md](TESTING.md).
+
+Next, in order: purchase orders, live Tally connector, multi-branch, languages, payment-gateway webhooks.
+
 ## What is built today
 
 See the [README](../README.md) for the feature list and screenshots. Working: manual + imported invoicing with
