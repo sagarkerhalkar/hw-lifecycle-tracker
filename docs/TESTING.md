@@ -15,6 +15,10 @@ This guide has five parts:
 ### Option 1: download and double-click (easiest, Windows / Mac / Linux)
 
 1. Open https://github.com/sagarkerhalkar/hw-lifecycle-tracker/releases and open the newest release.
+   **First time only, if the Releases page is empty:** click **Draft a new release**. Under **Choose a tag**, type
+   `v1.3.0` and pick *Create new tag on publish*. Set the title to `v1.3.0` and click **Publish release**. GitHub
+   then builds the downloads by itself, in about 15 minutes (watch the **Actions** tab, "release"). The zip files
+   then appear on the release.
 2. Download the file for your computer:
    - Windows: `hwtrack-windows-x64.zip`
    - Mac with an Apple chip (M1 to M4): `hwtrack-macos-arm64.zip`
