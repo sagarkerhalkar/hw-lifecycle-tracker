@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Vendors{% endblock %}
+{% block content %}
+<h1>Vendors</h1>
+<p class="sub">Distributors, brand service centres and assemblers you send faulty items to. SLA days set when an item is expected back; overdue RMAs alert the team and remind the vendor by email.</p>
+<div class="panel"><h2>Scorecard</h2>
+  <table><tr><th>Vendor</th><th>Type</th><th>Contact</th><th>SLA</th><th>RMAs</th><th>Open</th><th>Overdue</th><th>Avg turnaround</th><th>Rejected</th><th></th></tr>
+  {% for v in rows %}<tr><form method="post"><input type="hidden" name="id" value="{{ v.id }}">
+    <td><input name="name" value="{{ v.name }}" style="width:150px"></td>
+    <td><select name="kind">{% for k in kinds %}<option {{ 'selected' if k == v.kind }}>{{ k }}</option>{% endfor %}</select></td>
+    <td><input name="email" value="{{ v.email or '' }}" placeholder="rma@vendor" style="width:150px"><br>
+        <input name="phone" value="{{ v.phone or '' }}" placeholder="phone" style="width:150px;margin-top:4px"></td>
+    <td><input name="sla_days" type="number" value="{{ v.sla_days }}" style="width:60px"> d</td>
+    <td>{{ v.total }}</td><td>{{ v.open_n or 0 }}</td>
+    <td>{% if v.overdue %}<span class="badge b-bad">{{ v.overdue }}</span>{% else %}0{% endif %}</td>
+    <td>{{ '%.1f d'|format(v.tat) if v.tat is not none else '-' }}</td>
+    <td>{{ ('%d%%'|format(100 * (v.rejected or 0) / v.total)) if v.total else '-' }}</td>
+    <td><input type="hidden" name="rma_portal" value="{{ v.rma_portal or '' }}"><input type="hidden" name="address" value="{{ v.address or '' }}"><button class="small">Save</button></td></form></tr>
+  {% else %}<tr><td colspan="10" class="muted">No vendors yet - add your distributors below.</td></tr>{% endfor %}</table>
+</div>
+<div class="panel" style="max-width:860px"><h2>Add vendor</h2>
+  {% if suppliers %}<p class="muted">Suppliers seen in stock inward but not set up yet: {% for s in suppliers %}<b>{{ s.supplier }}</b>{{ ', ' if not loop.last }}{% endfor %}. Add them with the same name so their serials link automatically.</p>{% endif %}
+  <form method="post">
+    <div class="row"><div><label>Name</label><input name="name" required placeholder="Redington"></div>
+      <div><label>Type</label><select name="kind"><option value="distributor">Distributor</option><option value="brand_service">Brand service centre</option><option value="assembler">Assembler</option><option value="other">Other</option></select></div>
+      <div><label>SLA days (expected back after dispatch)</label><input name="sla_days" type="number" value="10"></div></div>
+    <div class="row"><div><label>RMA email</label><input name="email"></div><div><label>Phone</label><input name="phone"></div><div><label>RMA portal link</label><input name="rma_portal"></div></div>
+    <label>Address (where to ship faulty items)</label><textarea name="address"></textarea>
+    <p><button>Add vendor</button></p></form>
+</div>
+{% endblock %}

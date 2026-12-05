@@ -18,11 +18,22 @@
         <div>Details</div><div>{{ t.description or '-' }}</div>
       </div>
     </div>
+    <div class="panel"><h2>Received and inspected</h2>
+      {% if t.accessories or t.condition_notes %}<div class="kv"><div>Received with</div><div>{{ t.accessories or 'item only' }}</div>
+        <div>Condition</div><div>{{ t.condition_notes or '-' }}</div></div>{% endif %}
+      <form method="post" style="margin-top:8px"><input type="hidden" name="action" value="inspect">
+        <label>Accessories received</label>
+        <div class="row" style="gap:14px">{% for acc in ['Charger','Power cable','Bag','Box','HDD caddy','Screws','Stand','Remote'] %}
+          <label style="color:var(--ink);flex:0;white-space:nowrap;margin:0"><input type="checkbox" name="accessories" value="{{ acc }}" style="width:auto" {{ 'checked' if t.accessories and acc in t.accessories }}> {{ acc }}</label>{% endfor %}</div>
+        <div class="row"><div><label>Other</label><input name="acc_other"></div></div>
+        <label>Condition at receipt (scratches, dents, seal / warranty sticker intact?)</label><input name="condition_notes" value="{{ t.condition_notes or '' }}">
+        <p><button class="secondary">Save inspection</button> <a class="btn secondary" href="{{ url_for('ui.jobsheet', tid=t.id) }}" target="_blank">Print job sheet</a></p></form>
+    </div>
     {% if next_statuses %}
     <div class="panel"><h2>Move to next step <span class="muted">(customer is notified)</span></h2>
       <form method="post"><input type="hidden" name="action" value="status">
         <div class="row"><div><label>New status</label><select name="status" id="st" onchange="showExtra()">{% for s in next_statuses %}<option value="{{ s }}">{{ STATUS_LABELS[s] }}</option>{% endfor %}</select></div>
-          <div id="x-quote" style="display:none"><label>Quote amount incl. GST</label><input name="quote_amount" type="number" step="0.01"></div>
+          <div id="x-quote" style="display:none"><label>Quote amount incl. {{ region.tax_name }}</label><input name="quote_amount" type="number" step="0.01"></div>
           <div id="x-rma" style="display:none"><label>OEM RMA / case no.</label><input name="oem_rma"></div>
           <div id="x-serial" style="display:none"><label>New unit serial</label><input name="new_serial"></div></div>
         <label>Note (sent to customer for 'Diagnosed')</label><input name="note">
@@ -34,7 +45,7 @@
       {% else %}<tr><td class="muted">No shipments yet.</td></tr>{% endfor %}</table>
       {% set ocr = session.get('ocr') if session.get('ocr') and session.get('ocr').tid == t.id else {} %}
       <form method="post" style="margin-top:12px"><input type="hidden" name="action" value="shipment">
-        <div class="row"><div><label>Direction</label><select name="direction"><option value="pickup">Pickup from customer</option><option value="return">Return to customer</option><option value="to_oem">To manufacturer</option><option value="from_oem">From manufacturer</option></select></div>
+        <div class="row"><div><label>Direction</label><select name="direction"><option value="pickup">Pickup from customer</option><option value="return">Return to customer</option><option value="to_oem">To manufacturer</option><option value="from_oem">From manufacturer</option><option value="customer_to_vendor">Customer to service centre</option><option value="vendor_to_customer">Service centre to customer</option></select></div>
           <div><label>AWB / docket no.</label><input name="awb" value="{{ ocr.get('awb', '') }}" required></div>
           <div><label>Courier</label><select name="courier"><option value="">Auto-detect from AWB</option>{% for slug, info in couriers.items() %}<option value="{{ slug }}" {{ 'selected' if ocr.get('courier') == slug }}>{{ info[0] }}</option>{% endfor %}</select></div></div>
         <div class="row"><div><label>Expected delivery</label><input type="date" name="expected_date"></div>
@@ -44,6 +55,26 @@
       <form method="post" action="{{ url_for('ui.ticket_receipt', tid=t.id) }}" enctype="multipart/form-data" class="row" style="margin-top:8px">
         <div><label>No AWB typed? Upload a photo of the courier receipt</label><input type="file" name="photo" accept="image/*" capture="environment"></div>
         <div style="flex:0"><button class="secondary">Read receipt</button></div></form>
+    </div>
+    <div class="panel"><h2>Send to vendor (RMA)</h2>
+      {% for r in rmas %}<p><a href="{{ url_for('ui.rma', rid=r.id) }}">{{ r.number }}</a> · {{ r.serial }} · {{ r.vendor }} ·
+        <span class="badge">{{ VRMA_LABELS[r.status] }}</span>{% if r.expected_back %} · back by {{ r.expected_back }}{% endif %}</p>{% endfor %}
+      {% if rma_items %}
+      <form method="post"><input type="hidden" name="action" value="rma">
+        <div class="row"><div><label>Item going to the vendor</label><select name="asset_id">{% for i in rma_items %}<option value="{{ i.id }}">{{ (i.part_type or 'device').upper() }} {{ i.serial }}</option>{% endfor %}</select></div>
+          <div><label>Vendor</label><select name="vendor_id" required>{% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if default_vendor and default_vendor.id == v.id }}>{{ v.name }} ({{ v.sla_days }} d)</option>{% endfor %}</select>
+            {% if not vendors %}<span class="muted"><a href="{{ url_for('ui.vendors') }}">Add a vendor first</a></span>{% endif %}</div>
+          <div><label>Vendor's RMA no. (if already given)</label><input name="vendor_rma_no"></div></div>
+        <label>Fault for the vendor</label><input name="fault" value="{{ t.subject }}">
+        <div class="row"><div><label>Route</label><select name="route"><option value="via_shop">3 Via our shop (we ship to the vendor)</option><option value="direct">4 Customer goes directly to the service centre</option></select></div>
+          <div><label>Comes back to</label><select name="return_to"><option value="">Default (shop for route 3, customer for route 4)</option><option value="shop">Our shop</option><option value="customer">Customer directly</option></select></div></div>
+        <div class="row"><div><label>How</label><select name="mode"><option value="repair_return">Repair and return (customer waits)</option><option value="advance_replacement">Advance replacement from our stock now</option></select></div>
+          <div><label>Stock serial for advance replacement</label><input name="advance_serial" placeholder="scan from shelf"></div></div>
+        <details><summary style="cursor:pointer" class="muted">Purchase details, if not received through Stock inward</summary>
+          <div class="row"><div><label>Our purchase date</label><input type="date" name="purchase_date"></div><div><label>Vendor invoice no.</label><input name="purchase_ref"></div>
+            <div><label>Vendor warranty months</label><input name="vendor_months" type="number"></div><div><label>SLA days</label><input name="sla_days" type="number"></div></div></details>
+        <p><button>Raise vendor RMA</button></p></form>
+      {% else %}<p class="muted">Link the device to this ticket first.</p>{% endif %}
     </div>
     {% if device %}
     <div class="panel"><h2>Replace a part in {{ device.serial }}</h2>
@@ -64,9 +95,9 @@
     <div class="panel"><h2>Billing</h2>
       {% for i in invoices %}<p><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a> {{ i.total|money }}</p>{% endfor %}
       <form method="post" class="row"><input type="hidden" name="action" value="invoice">
-        <div><label>Charge (excl. GST)</label><input name="amount" type="number" step="0.01" required></div>
+        <div><label>Charge (excl. {{ region.tax_name }})</label><input name="amount" type="number" step="0.01" required></div>
         <div><label>Description</label><input name="description" placeholder="Repair charges"></div>
-        <div><label>GST %</label><input name="gst" value="18"></div><div style="flex:0"><button class="secondary">Create service invoice</button></div></form>
+        <div><label>{{ region.tax_name }} %</label><input name="gst" value="{{ region.tax_rate }}"></div><div style="flex:0"><button class="secondary">Create service invoice</button></div></form>
     </div>
   </div>
   <div>

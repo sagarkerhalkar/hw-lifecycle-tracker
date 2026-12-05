@@ -139,6 +139,41 @@ A build plan document (now [PLAN.md](PLAN.md)) with:
 - A partial attempt at this work was found in the workspace from an interrupted earlier session; it was reviewed,
   the good parts (photo reading, scanner script) kept, and the broken schema rewritten.
 
+## 6. Repairs through the vendor, every route, international level
+
+**Requests** (verbatim; the clear-English version is in [REQUIREMENTS.md](REQUIREMENTS.md) section 6)
+
+> i want proper digram and plan how it is working if coustomer havig issue in ram or ssd or laptop or assmbald
+> monitor , or compeny pc ram he sent that part to us mins selling shop or vendor and same venodr either repair or
+> replace all the stage details have with both the party that is importen till time i were not run this app
+
+> firs of all it not for ram all it part second shop can rpair or rplace and if its copnyon so sen to service center
+> or coustomer shop can sy send directly to service center floup done adn shop or service center send back to
+> coustomer that track with delevery one now you can add your own mind you have full autority to changes on it i
+> want internation lvel app as you allso the owner so please give me digram and plan then bilud test ci cd test
+> that is importent
+
+> my request please read each and every word of my all chat act accordigly corrct my gramatical mistak on you own
+> and give me the result
+
+**What was built (v1.2.0)**
+
+- **Plan and diagrams first:** a plan document with the four routes, six courier legs, a swimlane of both sides,
+  stage tables, vendor outcomes, examples for every kind of item, the two warranties, alerts and the international
+  plan; the same diagrams in [REPAIR_FLOW.md](REPAIR_FLOW.md).
+- **Vendor RMA** linked to the customer ticket: every stage dated on both sides, both warranties compared, advance
+  replacement from stock, credit notes, rejection with a quote, data consent by WhatsApp reply for storage, vendor
+  scorecard, overdue reminders to the team, the vendor and the customer.
+- **All parts, all routes:** shop repairs, shop replaces, via the shop to the vendor, or the customer goes directly
+  to the brand's service centre, with the shop following up. The centre returns the item directly to the customer or
+  through the shop. Each leg is tracked by AWB, or marked *handed over* / *collected* for walk-ins.
+- **International level:** staff logins with roles, and country settings for currency, tax and phone format. The
+  remaining phases (languages, multi-branch, tax engines, accounting connectors, portal, SSO) are in
+  [PLAN.md](PLAN.md) section 17.
+- **Grammar:** every request across the whole chat rewritten in clear English in [REQUIREMENTS.md](REQUIREMENTS.md),
+  each matched to where it is handled.
+- **Tests:** 95 automated tests (routes, both sides, roles, country settings); CI on Windows, macOS and Linux.
+
 ## Open items for the owner
 
 - Which accounting software and version; are serials entered on invoices today?

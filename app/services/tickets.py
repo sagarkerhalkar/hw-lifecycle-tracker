@@ -21,7 +21,7 @@ STATUS_LABELS = {
     "awaiting_approval": "Waiting for your approval",
     "approved": "Approved",
     "declined": "Declined - returning unrepaired",
-    "sent_to_oem": "With manufacturer (OEM RMA)",
+    "sent_to_oem": "With service partner",
     "repaired": "Repaired",
     "replaced": "Replaced",
     "return_shipped": "On the way back to you",
@@ -31,15 +31,15 @@ STATUS_LABELS = {
 }
 
 TRANSITIONS = {
-    "new": ["pickup_scheduled", "received", "cancelled"],
+    "new": ["pickup_scheduled", "received", "sent_to_oem", "cancelled"],
     "pickup_scheduled": ["in_transit", "received", "cancelled"],
     "in_transit": ["received"],
-    "received": ["diagnosed"],
+    "received": ["diagnosed", "sent_to_oem"],
     "diagnosed": ["awaiting_approval", "sent_to_oem", "repaired", "replaced"],
     "awaiting_approval": ["approved", "declined"],
     "approved": ["sent_to_oem", "repaired", "replaced"],
     "declined": ["return_shipped", "delivered"],
-    "sent_to_oem": ["repaired", "replaced"],
+    "sent_to_oem": ["repaired", "replaced", "awaiting_approval"],
     "repaired": ["return_shipped", "delivered"],
     "replaced": ["return_shipped", "delivered"],
     "return_shipped": ["delivered"],
@@ -145,11 +145,14 @@ def set_status(ticket_id, new_status, note=None, actor="staff", force=False, **f
             raise ValueError("Enter the quote amount before asking for approval")
     if new_status == "replaced":
         new_serial = fields.pop("new_serial", None)
-        if not new_serial or not t["asset_id"]:
+        done_id = fields.get("replacement_asset_id") or t["replacement_asset_id"]
+        if new_serial and t["asset_id"]:
+            fields["replacement_asset_id"] = A.replace_asset(t["asset_id"], new_serial, actor, ticket_id)
+            extra["new_serial"] = new_serial.upper()
+        elif done_id:  # already swapped (vendor RMA or advance replacement from stock)
+            extra["new_serial"] = A.get_asset(done_id)["serial"]
+        else:
             raise ValueError("Replacement needs the new unit's serial number")
-        new_id = A.replace_asset(t["asset_id"], new_serial, actor, ticket_id)
-        fields["replacement_asset_id"] = new_id
-        extra["new_serial"] = new_serial.upper()
 
     sets = {"status": new_status, "updated_at": now_s(), **fields}
     if new_status in ("closed", "cancelled"):

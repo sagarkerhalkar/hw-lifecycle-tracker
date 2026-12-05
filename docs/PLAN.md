@@ -338,6 +338,28 @@ EULA reviewed by a lawyer, and sign the Windows / macOS executables.
 - **Licensing per server installation** with online/offline activation; devices and parts unlimited.
 - Diagrams: [HOW_IT_WORKS.md](HOW_IT_WORKS.md). Pipeline: [CI_CD.md](CI_CD.md).
 
+## 17. Repair routes and the international edition (v1.2)
+
+- **Four repair routes** for every item and part: shop repairs, shop replaces from stock, via the shop to the
+  distributor or brand, or the customer goes directly to the brand's service centre while the shop follows up. The
+  service centre returns the item to the customer directly or through the shop. Six courier legs, all tracked.
+  Customer ticket and vendor RMA linked, both warranties compared, every stage dated.
+  See [REPAIR_FLOW.md](REPAIR_FLOW.md).
+- **Staff logins with roles** (owner, manager, service, sales, viewer); licence user limit enforced.
+- **Country settings**: currency, tax name and rate, tax ID label, phone country code; presets for India, UAE, Saudi
+  Arabia, UK, Eurozone, US, Singapore, Australia.
+
+| Phase | What |
+| --- | --- |
+| Next | Languages for screens and customer messages (English, Hindi, Arabic right-to-left, Spanish, French), per customer |
+| Next | Multi-branch and multi-warehouse: stock per location, transfers, branch reports, licence branch limit |
+| Next | Tax engines: India GST split (CGST/SGST/IGST) and e-invoicing, EU VAT, US sales tax |
+| Later | Live accounting connectors: Tally, Zoho, QuickBooks, Xero, SAP Business One |
+| Later | Customer portal with login and payment links; brand warranty look-up by serial; courier partners per country |
+| Later | Two-factor login and single sign-on; privacy tools (DPDP, GDPR export / delete); encrypted backups; PostgreSQL and a hosted multi-tenant edition |
+
+Every request from the owner, in clear English, with where it is handled: [REQUIREMENTS.md](REQUIREMENTS.md).
+
 ## What is built today
 
 See the [README](../README.md) for the feature list and screenshots. Working: manual + imported invoicing with
@@ -348,5 +370,5 @@ and stuck / not-found / delayed alerts; health API with auto tickets; warranty r
 keys with editions and trial; white-label branding; installers for every OS (online and offline), Docker, release
 builds, and an installable phone/tablet app.
 
-**Next:** individual staff logins with roles (enforces the user limit), multi-branch, live Tally connector, customer
-portal login, payment links for renewals, reports, PostgreSQL option for large dealers.
+Since v1.2: four repair routes with vendor RMAs on both sides, staff logins with roles, country settings.
+**Next:** see section 17.

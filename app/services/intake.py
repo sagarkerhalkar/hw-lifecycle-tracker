@@ -95,6 +95,8 @@ def classify(text):
         return "decline"
     if t.startswith("renew"):
         return "renew"
+    if t.startswith("backup done") or t.startswith("wipe ok"):
+        return "consent"
     if t.startswith("warranty") or "warranty status" in t:
         return "warranty"
     if m:
@@ -232,6 +234,30 @@ def _renew(ctx):
                       dedupe_key=f"renew:{ctx['msg_id']}")
     return {"reply": "Thank you! Our team will call you with the renewal options shortly.",
             "customer_id": ctx["customer"]["id"] if ctx["customer"] else None}
+
+
+def _consent(ctx):
+    """Customer's answer to the data question before a disk / laptop goes to the vendor."""
+    from . import vendor_rma
+
+    c = ctx["customer"]
+    if not c:
+        return {"reply": "Sorry, we could not match this number to a repair."}
+    value = "wipe_ok" if ctx["text"].strip().lower().startswith("wipe") else "backup_done"
+    t = _ticket_for(ctx)
+    sql = ("SELECT r.* FROM vendor_rmas r JOIN tickets t ON t.id = r.ticket_id WHERE t.customer_id = ?"
+           " AND r.data_consent = 'pending'")
+    args = [c["id"]]
+    if t:
+        sql += " AND r.ticket_id = ?"
+        args.append(t["id"])
+    rows = all_(sql, tuple(args))
+    for r in rows:
+        vendor_rma.record_consent(r["id"], value)
+    if not rows:
+        return {"reply": "Thanks - there is nothing waiting for your consent right now.", "customer_id": c["id"]}
+    return {"reply": "Thank you - noted. We will send your item to our service partner now.",
+            "customer_id": c["id"], "ticket_id": rows[0]["ticket_id"]}
 
 
 def _warranty(ctx):
@@ -380,6 +406,6 @@ def _continue(state, data, ctx):
 
 HANDLERS = {
     "greeting": _greeting, "status": _status, "ticket_status": _ticket_status, "approve": _approve,
-    "decline": _decline, "renew": _renew, "warranty": _warranty, "issue": _issue, "unclear": _unclear,
+    "decline": _decline, "renew": _renew, "consent": _consent, "warranty": _warranty, "issue": _issue, "unclear": _unclear,
     "empty": _unclear,
 }

@@ -7,6 +7,7 @@ import csv
 import io
 import re
 
+from .. import region
 from ..db import all_, one, run
 from ..util import financial_year, next_number, now_s, parse_date, today, warranty_end
 from . import assets as A
@@ -61,7 +62,7 @@ def create_invoice(customer_id, lines, invoice_date=None, kind="sale", source="m
     for line_no, ln in enumerate(lines, 1):
         qty = float(ln.get("qty") or 1)
         price = float(ln.get("unit_price") or 0)
-        rate = float(ln.get("gst_rate") if ln.get("gst_rate") not in (None, "") else 18)
+        rate = float(ln.get("gst_rate") if ln.get("gst_rate") not in (None, "") else region.tax_rate())
         line_total = round(qty * price, 2)
         subtotal += line_total
         tax += round(line_total * rate / 100, 2)
@@ -261,7 +262,7 @@ def import_rows(rows, source="csv"):
                              head.get("customer_email"), head.get("gstin"))
         lines = [{
             "brand": r.get("brand"), "model": r.get("model"), "category": r.get("category") or "laptop",
-            "qty": r.get("qty") or 1, "unit_price": r.get("unit_price") or 0, "gst_rate": r.get("gst_rate") or 18,
+            "qty": r.get("qty") or 1, "unit_price": r.get("unit_price") or 0, "gst_rate": r.get("gst_rate") or region.tax_rate(),
             "serials": r.get("serials"), "warranty_months": r.get("warranty_months") or None,
             "parent_serial": r.get("parent_serial") or None,
         } for r in items]

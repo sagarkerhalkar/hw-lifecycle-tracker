@@ -43,6 +43,12 @@ MIGRATIONS = [
     ("assets", "supplier_rma", "TEXT"),
     ("assets", "serial_source", "TEXT"),
     ("assets", "description", "TEXT"),
+    ("shipments", "vendor_rma_id", "INTEGER REFERENCES vendor_rmas(id)"),
+    ("tickets", "accessories", "TEXT"),
+    ("tickets", "condition_notes", "TEXT"),
+    ("vendor_rmas", "route", "TEXT NOT NULL DEFAULT 'via_shop'"),
+    ("vendor_rmas", "return_to", "TEXT NOT NULL DEFAULT 'shop'"),
+    ("vendor_rmas", "delivered_to_customer_at", "TEXT"),
 ]
 
 

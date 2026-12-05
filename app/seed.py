@@ -97,6 +97,61 @@ def seed():
                    source="stock", warranty_rule="inherit", ticket_id=res["ticket_id"], actor="demo",
                    note="Old disk sent to Seagate RMA")
 
+    # Vendors, and the vendor side of a repair: Acme's laptop (failing disk) is at Dell and overdue
+    from .services import vendor_rma as V
+
+    red = V.save_vendor("Redington", "distributor", "rma@redington.example", "+91 22 0000 1111", sla_days=10)
+    V.save_vendor("Ingram Micro", "distributor", "rma@ingram.example", sla_days=14)
+    dell = V.save_vendor("Dell Service", "brand_service", "service@dell.example", sla_days=7)
+    health_t = one("SELECT id FROM tickets WHERE channel = 'health'")["id"]
+    T.set_status(health_t, "received", "Collected by our engineer", "demo")
+    T.set_status(health_t, "diagnosed", "SSD failing (SMART) - laptop goes to Dell under warranty", "demo")
+    run("UPDATE tickets SET accessories = 'Charger, Bag', condition_notes = 'Minor scratches on lid, seal intact'"
+        " WHERE id = ?", (health_t,))
+    lap = A.get_asset_by_serial("DL5440A1")
+    rid = V.create(lap["id"], dell, health_t, "SSD failing, SMART errors", vendor_rma_no="DELL-SR-1188",
+                   purchase_date=(d - timedelta(days=335)).isoformat(), vendor_months=36, actor="demo")
+    V.record_consent(rid, "backup_done", "demo")
+    V.add_shipment(rid, "to_oem", "D44556677", "dtdc", "demo")
+    V.set_status(rid, "at_vendor", "Dell confirmed receipt", "demo")
+    nine_days_ago = (d - timedelta(days=9)).isoformat()
+    run("UPDATE vendor_rmas SET dispatched_at = ?, expected_back = ? WHERE id = ?",
+        (nine_days_ago + " 11:00:00", (d - timedelta(days=2)).isoformat(), rid))
+
+    # A loose SSD sold from Redington stock waiting for the customer's data consent
+    ssd_unit = A.get_asset_by_serial("S6B2NJ0R900001")
+    invoicing.create_invoice(clinic, [{"product_id": ssd_unit["product_id"], "qty": 1, "unit_price": 7200,
+                                       "serials": "S6B2NJ0R900001"}], (d - timedelta(days=60)).isoformat())
+    res = intake.process({"channel": "whatsapp", "address": "919822001122", "display_name": "Dr Sharma",
+                          "text": "S6B2NJ0R900001 SSD not detected", "media_ref": None, "external_id": "demo-wa-3"})
+    T.set_status(res["ticket_id"], "received", "Walk-in", "demo")
+    T.set_status(res["ticket_id"], "diagnosed", "SSD dead - not detected in BIOS", "demo")
+    V.create(ssd_unit["id"], red, res["ticket_id"], "Not detected in BIOS", actor="demo")
+
+    # Route 4: a brand laptop goes straight to the HP service centre; the centre ships it back to the customer
+    hp = V.save_vendor("HP Service Centre Pune", "brand_service", "care.pune@hp.example", "1800 258 7170",
+                       address="Shop 4, MG Road, Pune 411001", sla_days=7)
+    invoicing.create_invoice(clinic, [{"brand": "HP", "model": "ProBook 440 G10", "category": "laptop", "qty": 1,
+                                       "unit_price": 64000, "serials": "5CG4401HPX", "warranty_months": 12}],
+                             (d - timedelta(days=200)).isoformat())
+    res = intake.process({"channel": "whatsapp", "address": "919822001122", "display_name": "Dr Sharma",
+                          "text": "5CG4401HPX screen flickering", "media_ref": None, "external_id": "demo-wa-4"})
+    hp_lap = A.get_asset_by_serial("5CG4401HPX")
+    rid = V.create(hp_lap["id"], hp, res["ticket_id"], "Display flicker", vendor_rma_no="HP-5099812",
+                   route="direct", actor="demo")
+    sid = V.add_shipment(rid, "customer_to_vendor", "1490112233445", "delhivery", "demo")
+    S.record_event(sid, "in_transit", "Pune hub")
+    S.record_event(sid, "delivered", "Delivered to HP Service Centre, MG Road")
+    V.set_status(rid, "in_repair", "Display panel ordered by HP", "demo")
+
+    # Staff logins (the owner comes from ADMIN_USER / ADMIN_PASSWORD)
+    from .services import users as U
+
+    U.ensure_owner()
+    for uname, name, role in (("ravi", "Ravi (service)", "service"), ("meena", "Meena (sales)", "sales")):
+        if not U.by_name(uname):
+            U.create(uname, "demo1234", role, name)
+
     # A message from an unknown number
     intake.process({"channel": "telegram", "address": "777888999", "display_name": "Unknown user",
                     "text": "hello", "media_ref": None, "external_id": "demo-tg-1"})

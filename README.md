@@ -19,7 +19,9 @@ and any device, online or offline.
 | **Small items** | Per product: track by maker's **serial**, by our own printed **tag** (barcode + QR labels), or by **quantity** (one lot per invoice line - cables, adapters, toner). |
 | **Assets & warranty** | One record per serial with full history, current cover (AMC, extended, manufacturer or chargeable), replacement that carries the warranty to the new unit, and reminders at 60 / 30 / 7 days before cover ends. |
 | **Issues from any channel** | WhatsApp, Telegram, email, Google Chat, web form, health agent and a generic API all feed **one inbox and one bot**. It recognises the customer, finds the device, opens or updates the ticket, and answers STATUS, APPROVE / DECLINE, WARRANTY and RENEW, all on the channel the customer used. [How it works](docs/ISSUE_INTAKE.md) |
-| **Repair & replacement** | Status workflow from pickup to closure, cover check, quote approval by chat, OEM RMA, swap with new serial, service invoice, SLA alerts, delivery confirmation and rating. |
+| **Repair & replacement** | Status workflow from pickup to closure, cover check, quote approval by chat, swap with new serial, service invoice, SLA alerts, delivery confirmation and rating. Received-and-inspected checklist and printable job sheet. |
+| **Vendor side (RMA)** | **Four routes for any part or device**: shop repairs, shop replaces from stock, via the shop to the distributor / brand, or the customer goes **directly to the service centre** while the shop follows up; the centre returns to the customer or the shop. Customer ticket and vendor RMA linked, **both warranties compared**, every stage dated, six courier legs tracked, data consent for storage, credit notes, vendor scorecard, overdue reminders to the vendor and the customer. [Repair flow](docs/REPAIR_FLOW.md) |
+| **Staff and countries** | Staff logins with roles (owner, manager, service, sales, viewer). Country settings for currency, tax (GST, VAT, sales tax), tax ID label and phone code, with presets for India, UAE, Saudi Arabia, UK, Eurozone, US, Singapore and Australia. |
 | **Courier tracking** | Auto-detects the courier from the AWB or a **photo of the receipt (OCR)**; tracks via courier webhook, AfterShip / TrackCourier.io, a **no-login update link for delivery partners**, and customer YES / NO confirmation, so couriers **without an API** are covered too. Alerts when an AWB is not found, a shipment is stuck or late, or a delivery fails. |
 | **Health monitoring** | Agents post disk / battery / temperature to the API; problems open a ticket and tell the customer before the device fails. |
 | **Notifications** | Every message logged; channels without credentials run as "dry run", so everything can be tried before setup; failed sends are retried when internet returns. |
@@ -33,7 +35,7 @@ and any device, online or offline.
 git clone https://github.com/sagarkerhalkar/hw-lifecycle-tracker.git
 cd hw-lifecycle-tracker
 pip install -r requirements.txt
-python run.py --seed --open        # demo data; log in with admin / admin
+python run.py --seed --open        # demo data; log in with admin / admin (also ravi / demo1234 service, meena / demo1234 sales)
 ```
 
 Then open **Inbox → Test the bot** and send `hi`, `Laptop DL5440A1 screen flickering`, `STATUS` or
@@ -48,6 +50,8 @@ Other ways to install (Windows installer, Docker, executables, offline): [docs/I
 | ![Inbox](docs/screenshots/inbox.png) **Inbox: all channels + bot simulator** | ![Ticket](docs/screenshots/ticket.png) **Ticket: workflow, couriers, conversation** |
 | ![New invoice](docs/screenshots/invoice-new.png) **Manual invoice with serials and plans** | ![Asset](docs/screenshots/asset-history.png) **Asset: warranty, tickets, health, history** |
 | ![Tracking](docs/screenshots/customer-tracking.png) **Customer tracking page** | ![Setup](docs/screenshots/channels-setup.png) **Channels & setup** |
+| ![RMA](docs/screenshots/rma-via-shop.png) **Vendor RMA: customer side and vendor side** | ![Direct](docs/screenshots/rma-direct-service-centre.png) **Customer sent directly to the brand's service centre** |
+| ![Staff](docs/screenshots/staff-logins.png) **Staff logins with roles** | ![Country](docs/screenshots/country-settings.png) **Country settings: currency, tax, phone** |
 | ![Device with parts](docs/screenshots/device-parts.png) **Device with parts and part replacements** | ![Stock inward](docs/screenshots/stock-inward.png) **Stock inward: distributor list, photo, scanner** |
 | ![Part replacement](docs/screenshots/ticket-part-replace.png) **Replace a part on a ticket** | ![Labels](docs/screenshots/labels.png) **Printed tags: barcode + QR** |
 | ![Licence](docs/screenshots/licence.png) **Licence: per-server activation** | ![Branding](docs/screenshots/branding.png) **White-label branding** |
@@ -57,6 +61,8 @@ Other ways to install (Windows installer, Docker, executables, offline): [docs/I
 
 | Document | What's inside |
 |---|---|
+| [docs/REPAIR_FLOW.md](docs/REPAIR_FLOW.md) | Four repair routes, six courier legs, customer and vendor stages, two warranties, follow-up, examples by item |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Every request from the owner in clear English, matched to where it is handled |
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | Diagrams: whole flow, adding hardware with invoices, serial capture, parts, part replacement, small items, warranty logic |
 | [docs/CI_CD.md](docs/CI_CD.md) | Test and release pipeline, staging deploy, how to ship a version |
 | [docs/PLAN.md](docs/PLAN.md) | Business plan, lifecycle / architecture / workflow diagrams, modules, integrations, roadmap, team, risks |

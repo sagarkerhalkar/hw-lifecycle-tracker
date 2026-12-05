@@ -1,0 +1,128 @@
+# Every request, in clear English, and where it is handled
+
+This file rewrites each message from the owner in clear English and keeps their meaning. The original wording is
+in [CHAT_HISTORY.md](CHAT_HISTORY.md). Each requirement is matched to where it lives in the app or the docs.
+Status is either **Built** (in the app and tested) or **Planned** (a later phase).
+
+## 1. The idea
+
+> I am an IT hardware dealer. I sell IT assets, and I need warranty tracking and tracking of all IT assets,
+> replacements and repairs. It should connect with my accounting software: when a sale is made, the data should be
+> picked up automatically and the warranty updated. Anything that comes in for repair or replacement should be
+> traced from end to end. I also need a health system for assets, asset management and customer management.
+> Anything that comes in for repair or replacement should be tracked with our delivery partner, with pickup and
+> delivery notifications and live status updates on WhatsApp, Telegram, Google Chat and email, across the whole
+> lifecycle of the hardware. It should also manage extended warranties. Give me the plan, the roadmap and diagrams
+> of how we are going to build it.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Sales recorded with serials; warranty starts automatically | Built | Invoices; [HOW_IT_WORKS.md](HOW_IT_WORKS.md) §2 |
+| Accounting software connection (import of sales) | Built: CSV/Excel import + API webhook. Live Tally/Zoho/QuickBooks/Xero connectors: Planned | Invoices → Import; `/api` |
+| Asset tracking and full history | Built | Assets & parts |
+| Repair and replacement traced end to end | Built | Tickets + Vendor RMAs; [REPAIR_FLOW.md](REPAIR_FLOW.md) |
+| Asset health system | Built | Health checks, alerts, health tickets |
+| Customer management | Built | Customers |
+| Delivery partner tracking for pickup and return | Built | Shipments |
+| Live notifications: WhatsApp, Telegram, Google Chat, email | Built | Notification hub; Channels & setup |
+| Extended warranty and AMC | Built | Warranty & AMC |
+| Plan, roadmap and diagrams | Built | [PLAN.md](PLAN.md), [ARCHITECTURE.md](ARCHITECTURE.md) |
+
+## 2. Couriers without an API
+
+> One more addition: if a delivery partner is not ready to share their API, then from the delivery receipt, the
+> receipt number or the AWB number, our app should be able to track the shipment automatically and send the alerts
+> I described above.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Track by AWB alone; courier detected from the number | Built | Shipments |
+| Read the AWB from a receipt photo | Built | Ticket → *Read receipt photo* |
+| Automatic checks and alerts (stuck, late, failed) without an API | Built | Scheduled checks; [PLAN.md](PLAN.md) §7 |
+
+## 3. Build it and publish it
+
+> Now create a new public repository, add all of this, and create the app. Invoicing should also be possible
+> manually. Also, how does the system receive issues, from messages on WhatsApp, Telegram or anywhere else? You know
+> this better than I do.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Public GitHub repository with the app | Built | github.com/sagarkerhalkar/hw-lifecycle-tracker |
+| Manual invoicing | Built | Invoices → New invoice |
+| Issues from any channel become tickets automatically | Built | Inbox; [ISSUE_INTAKE.md](ISSUE_INTAKE.md) |
+
+> Here is the repository link. Update everything, including this chat, so it helps to share the code, plan and
+> structure with diagrams. Update the same on GitHub.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Code, plan, structure, diagrams and chat on GitHub | Built | `docs/`; [CHAT_HISTORY.md](CHAT_HISTORY.md) |
+
+## 4. A product to sell
+
+> One more note: I want to sell this, so I need licensing, white-labelling, and online and offline installation. It
+> should work on every operating system and every device in the world.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Licensing | Built | Licence page; [LICENSING.md](LICENSING.md) |
+| White-label (name, logo, colours, "Powered by" removable) | Built | Branding |
+| Online and offline installation | Built | [INSTALLATION.md](INSTALLATION.md) |
+| Windows, macOS, Linux, Raspberry Pi, Docker; phones and tablets as an installable app | Built | Releases; PWA |
+
+## 5. Serials, parts, licences per server, CI/CD
+
+> Add the following. Set up CI/CD and testing, and give proper diagrams of how the app works. When hardware is added
+> with an invoice: if the invoice has the serial numbers, fine; otherwise use a photo of the serial number, or of
+> anything that shows it, and the system should do the rest automatically. When I sell, I need licensing that lets
+> me install on a server. One more question: if I sell a PC and later its hard disk, RAM or GPU comes in for
+> replacement, how will the serial number and the part be traced? And in the licence, adding devices is the wrong
+> approach; tell me the correct way. It is not only CPUs: in IT there are lots of small assets that come in for
+> repair and replacement, so how do we handle those? Collecting the serial numbers of small parts is a hectic,
+> tedious task; help with this.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| CI/CD and tests on every OS | Built | [CI_CD.md](CI_CD.md); GitHub Actions |
+| Diagrams of how the app works | Built | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) |
+| Serial from a photo (sticker, box, invoice, challan), barcode scanning | Built | Stock inward, invoices |
+| Licence per server installation, not per device | Built | [LICENSING.md](LICENSING.md) |
+| Disk / RAM / GPU in a sold PC traced on replacement | Built | Asset → parts; Ticket → *Replace a part* |
+| Small items: serial, our own printed tag, or quantity | Built | Labels; products set to tag or quantity tracking |
+| Less serial collection: distributor's serial list at goods inward | Built | Stock inward (Excel/CSV) |
+
+## 6. Repairs through the vendor, on both sides
+
+> I want a proper diagram and plan of how it works when a customer has an issue with RAM, an SSD, a laptop, a
+> monitor sold with an assembled PC, or the RAM in a company PC. The customer sends the item to us (the shop that
+> sold it) or to the vendor, and the vendor either repairs or replaces it. Every stage must be recorded for both
+> parties. This is important. I have not run the app yet.
+
+> First of all, it is not only for RAM; it covers every part. Second, the shop can repair or replace the item
+> itself. If it is a branded item, it is sent to the service centre, or the customer can send it directly to the
+> service centre while the shop does the follow-up. Then the shop or the service centre sends it back to the
+> customer, tracked with the delivery partner. You can add your own ideas; you have full authority to change
+> anything. I want an international-level app, as you are also an owner. Please give me the diagram and plan, then
+> build it and test it, including CI/CD testing. That is important.
+
+> Please read every word of all my messages and act on them. Correct my grammatical mistakes yourself and give me
+> the result.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Works for every item and part, not just RAM | Built | [REPAIR_FLOW.md](REPAIR_FLOW.md) examples |
+| Route 1: shop repairs itself | Built | Ticket stages, parts used |
+| Route 2: shop replaces itself (from stock) | Built | RMA with *Advance replacement* |
+| Route 3: shop sends it to the distributor or brand | Built | RMA, route *Via our shop* |
+| Route 4: customer goes directly to the service centre; the shop follows up | Built | RMA, route *Customer goes directly* |
+| Return to the customer by the shop or by the service centre, tracked by courier | Built | Shipment legs 2, 4, 6 |
+| Every stage recorded for both parties | Built | RMA page: customer side and vendor side |
+| Both warranties compared (ours to the customer, the vendor's to us) | Built | Warranty banner on every RMA |
+| Overdue follow-up to the vendor and the customer | Built | Scheduled checks |
+| Data consent before storage leaves the shop | Built | BACKUP DONE / WIPE OK reply |
+| Diagram and plan | Built | Plan document; [REPAIR_FLOW.md](REPAIR_FLOW.md) |
+| International level: staff logins with roles | Built | Staff logins |
+| International level: currency, tax and phone format per country | Built | Country settings |
+| International level: languages, multi-branch, tax engines, more accounting connectors, customer portal, SSO, privacy tools | Planned | [PLAN.md](PLAN.md) §17 |
+| Tests and CI/CD | Built | 95 tests; CI on Windows, macOS, Linux; CD to the container registry |

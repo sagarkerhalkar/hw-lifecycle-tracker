@@ -172,6 +172,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     quote_amount REAL,
     oem_rma TEXT,
     replacement_asset_id INTEGER REFERENCES assets(id),
+    accessories TEXT,                         -- received with the item: charger, bag, caddy...
+    condition_notes TEXT,                     -- physical condition at receipt, seal / sticker state
     sla_due TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -200,6 +202,7 @@ CREATE TABLE IF NOT EXISTS shipments (
     last_event_at TEXT,
     last_checked_at TEXT,
     update_token TEXT,                        -- secret link for delivery partners without an API
+    vendor_rma_id INTEGER REFERENCES vendor_rmas(id),  -- shipments to / from a vendor
     delivered_at TEXT,
     pod_note TEXT,
     created_at TEXT NOT NULL
@@ -270,6 +273,64 @@ CREATE TABLE IF NOT EXISTS health_readings (
     created_at TEXT NOT NULL
 );
 
+-- Vendors / distributors / brand service centres we send faulty items to.
+CREATE TABLE IF NOT EXISTS vendors (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'distributor',  -- distributor | brand_service | assembler | other
+    email TEXT,
+    phone TEXT,
+    rma_portal TEXT,
+    address TEXT,
+    sla_days INTEGER NOT NULL DEFAULT 10,      -- days we expect an item back after dispatch
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+
+-- The vendor side of a repair: one RMA per faulty item sent out, every stage dated.
+CREATE TABLE IF NOT EXISTS vendor_rmas (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,               -- our reference, VRMA-00001
+    ticket_id INTEGER REFERENCES tickets(id),  -- the customer side
+    asset_id INTEGER NOT NULL REFERENCES assets(id),   -- the faulty unit or part sent
+    device_asset_id INTEGER REFERENCES assets(id),     -- the device it came out of (for parts)
+    vendor_id INTEGER NOT NULL REFERENCES vendors(id),
+    vendor_rma_no TEXT,                        -- the vendor's own RMA / case number
+    mode TEXT NOT NULL DEFAULT 'repair_return',-- repair_return | advance_replacement
+    route TEXT NOT NULL DEFAULT 'via_shop',    -- via_shop | direct (customer goes / ships straight to the centre)
+    return_to TEXT NOT NULL DEFAULT 'shop',    -- shop | customer (centre ships straight back to the customer)
+    status TEXT NOT NULL DEFAULT 'requested',
+    fault TEXT,
+    purchase_ref TEXT,
+    purchase_date TEXT,
+    vendor_warranty_end TEXT,
+    customer_warranty_end TEXT,
+    cover_case TEXT,                           -- both | customer_only | vendor_only | none | unknown
+    data_consent TEXT NOT NULL DEFAULT 'na',   -- na | pending | backup_done | wipe_ok
+    outcome TEXT,                              -- repaired | replaced | credited | rejected
+    replacement_serial TEXT,
+    replacement_asset_id INTEGER REFERENCES assets(id),
+    advance_asset_id INTEGER REFERENCES assets(id),    -- stock unit given to the customer in advance
+    credit_note_no TEXT,
+    credit_amount REAL,
+    reject_reason TEXT,
+    sla_days INTEGER,
+    expected_back TEXT,
+    requested_at TEXT, approved_at TEXT, dispatched_at TEXT, vendor_received_at TEXT, outcome_at TEXT,
+    shipped_back_at TEXT, received_back_at TEXT, delivered_to_customer_at TEXT, closed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vendor_rma_events (
+    id INTEGER PRIMARY KEY,
+    rma_id INTEGER NOT NULL REFERENCES vendor_rmas(id),
+    status TEXT,
+    note TEXT,
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL
+);
+
 -- Key/value settings: licence key, branding (white-label), install date.
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -288,3 +349,18 @@ CREATE INDEX IF NOT EXISTS idx_tickets_status ON tickets(status);
 CREATE INDEX IF NOT EXISTS idx_messages_ticket ON messages(ticket_id);
 CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(status);
 CREATE INDEX IF NOT EXISTS idx_warranties_end ON warranties(end_date);
+CREATE INDEX IF NOT EXISTS idx_vrma_status ON vendor_rmas(status);
+CREATE INDEX IF NOT EXISTS idx_vrma_ticket ON vendor_rmas(ticket_id);
+
+-- Staff logins. The first owner is created from ADMIN_USER / ADMIN_PASSWORD.
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT,
+    email TEXT,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'service',      -- owner | manager | service | sales | viewer
+    active INTEGER NOT NULL DEFAULT 1,
+    last_login TEXT,
+    created_at TEXT NOT NULL
+);

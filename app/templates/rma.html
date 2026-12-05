@@ -1,0 +1,92 @@
+{% extends "base.html" %}{% from "_macros.html" import tbadge, sbadge, chan with context %}
+{% block title %}{{ r.number }}{% endblock %}
+{% block content %}
+<h1>{{ r.number }} · {{ (a.part_type or '').upper() }} {{ a.serial }}</h1>
+<p class="sub">{{ p.brand if p }} {{ p.model if p }}{% if device %} · inside <a href="{{ url_for('ui.asset', aid=device.id) }}">{{ device.serial }}</a>{% endif %}
+  · vendor <b>{{ v.name }}</b>{% if r.vendor_rma_no %} (their RMA {{ r.vendor_rma_no }}){% endif %}
+  · {{ 'Advance replacement - customer already served from stock' if r.mode == 'advance_replacement' else 'Repair and return' }}
+  · <b>{{ 'Route 4: customer direct to service centre' if r.route == 'direct' else 'Route 3: via our shop' }}</b>, returns to {{ 'the customer directly' if r.return_to == 'customer' else 'our shop' }}</p>
+{% set last = 'delivered_to_customer' if r.return_to == 'customer' else 'received_back' %}
+{% set flow = ['requested','approved','dispatched','at_vendor','in_repair', r.outcome or 'repaired','returning', last,'closed'] %}
+<div class="steps">{% for s in flow %}<span class="{{ 'on' if s == r.status }}">{{ VRMA_LABELS[s] }}</span>{% endfor %}</div>
+
+<div class="panel" style="background:{{ '#fef0e1' if r.cover_case in ('customer_only','none','unknown') else '#e7f6ec' }}">
+  <b>Warranty, both sides:</b> customer covered till <b>{{ r.customer_warranty_end or 'not covered' }}</b> (our sale) ·
+  vendor covers us till <b>{{ r.vendor_warranty_end or 'unknown' }}</b> (our purchase {{ r.purchase_date or '?' }}{{ ', ' ~ r.purchase_ref if r.purchase_ref }}) ·
+  <span class="badge">{{ COVER_TEXT[r.cover_case] }}</span>
+</div>
+
+<div class="grid g2">
+  <div class="panel"><h2>Customer side</h2>
+    {% if t %}
+    <div class="kv"><div>Customer</div><div><a href="{{ url_for('ui.customer', cid=c.id) }}">{{ c.name }}</a></div>
+      <div>Ticket</div><div><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a> {{ tbadge(t.status) }}</div>
+      <div>Issue</div><div>{{ t.subject }}</div>
+      <div>Data consent</div><div><span class="badge {{ 'b-warn' if r.data_consent == 'pending' else '' }}">{{ r.data_consent.replace('_',' ') }}</span>
+        {% if r.data_consent == 'pending' %}<form method="post" class="inline"><input type="hidden" name="action" value="consent">
+          <button class="small secondary" name="value" value="backup_done">Backup done</button> <button class="small secondary" name="value" value="wipe_ok">Wipe OK</button></form>{% endif %}</div></div>
+    <h2 style="margin-top:14px">What the customer has been told</h2>
+    <ul class="timeline">{% for n in told %}<li class="out"><div class="meta">{{ n.created_at[:16] }} · {{ chan(n.channel) }}</div>{{ n.body }}</li>
+    {% else %}<li class="muted">Nothing sent yet.</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Our own stock item - no customer involved.</p>{% endif %}
+  </div>
+
+  <div class="panel"><h2>Vendor side</h2>
+    <div class="kv">
+      <div>Stage</div><div><b>{{ VRMA_LABELS[r.status] }}</b>{% if r.outcome %} · outcome {{ r.outcome }}{% endif %}</div>
+      <div>Days at vendor</div><div>{{ days if days is not none else '-' }}{% if r.expected_back %} · expected back {{ r.expected_back }}
+        {% if r.expected_back < today and r.status in ('dispatched','at_vendor','in_repair') %} <span class="badge b-bad">overdue</span>{% endif %}{% endif %}</div>
+      {% if r.replacement_serial %}<div>Replacement</div><div>{{ r.replacement_serial }}</div>{% endif %}
+      {% if r.credit_note_no or r.credit_amount %}<div>Credit note</div><div>{{ r.credit_note_no or '' }} {{ r.credit_amount|money if r.credit_amount }}</div>{% endif %}
+      {% if r.reject_reason %}<div>Rejected because</div><div>{{ r.reject_reason }}</div>{% endif %}
+      <div>Vendor contact</div><div>{{ v.email or '' }} {{ v.phone or '' }} {% if v.rma_portal %}<a href="{{ v.rma_portal }}" target="_blank">portal</a>{% endif %}</div>
+    </div>
+    <h2 style="margin-top:14px">Every stage</h2>
+    <ul class="timeline">{% for e in events %}<li><div class="meta">{{ e.created_at[:16] }} · {{ e.actor }}</div>{% if e.status %}<b>{{ VRMA_LABELS.get(e.status, e.status) }}</b> {% endif %}{{ e.note or '' }}</li>{% endfor %}</ul>
+    <h2 style="margin-top:14px">Shipments</h2>
+    <table>{% for s in shipments %}<tr><td>{{ {'to_oem':'Shop to vendor','from_oem':'Vendor to shop','customer_to_vendor':'Customer to centre','vendor_to_customer':'Centre to customer'}.get(s.direction, s.direction) }}</td><td><b>{{ s.awb }}</b> {{ courier_name(s.courier) }}</td><td>{{ sbadge(s.status) }}</td></tr>
+    {% else %}<tr><td class="muted">None yet.</td></tr>{% endfor %}</table>
+  </div>
+</div>
+
+<div class="grid g2">
+  <div class="panel"><h2>Next step on the vendor side</h2>
+    {% if r.status == 'requested' %}
+    <form method="post" class="row"><input type="hidden" name="action" value="rma_no">
+      <div><label>Vendor's RMA / case number (approves the RMA)</label><input name="vendor_rma_no" required></div><div style="flex:0"><button>Save</button></div></form>
+    {% endif %}
+    {% if r.status in ('requested','approved') or r.status in ('repaired','replaced','rejected') %}
+    <form method="post" style="margin-top:10px"><input type="hidden" name="action" value="shipment">
+      {% set outbound = r.status in ('requested','approved') %}
+      {% if r.route == 'direct' %}{% set dirn = 'customer_to_vendor' if outbound else ('vendor_to_customer' if r.return_to == 'customer' else 'from_oem') %}
+      {% else %}{% set dirn = 'to_oem' if outbound else ('vendor_to_customer' if r.return_to == 'customer' else 'from_oem') %}{% endif %}
+      <input type="hidden" name="direction" value="{{ dirn }}">
+      <div class="row"><div><label>{{ {'to_oem':'Send to vendor - AWB','customer_to_vendor':'Customer shipped it to the centre - AWB','from_oem':'Vendor shipped it back to us - AWB','vendor_to_customer':'Centre shipped it to the customer - AWB'}[dirn] }}</label><input name="awb" required></div>
+        <div><label>Courier</label><select name="courier"><option value="">Auto-detect</option>{% for slug, info in couriers.items() %}<option value="{{ slug }}">{{ info[0] }}</option>{% endfor %}</select></div>
+        <div style="flex:0"><button>Add</button></div></div></form>
+    {% endif %}
+    {% if r.route == 'direct' and r.status in ('requested','approved') %}
+    <form method="post" style="margin-top:6px"><input type="hidden" name="action" value="handed_over"><button class="secondary">Customer handed it over in person (no courier)</button></form>{% endif %}
+    {% if r.return_to == 'customer' and r.status in ('repaired','replaced','rejected','returning') %}
+    <form method="post" style="margin-top:6px"><input type="hidden" name="action" value="collected"><button class="secondary">Customer collected it from the centre</button></form>{% endif %}
+    {% if next_statuses %}
+    <form method="post" style="margin-top:10px"><input type="hidden" name="action" value="status">
+      <div class="row"><div><label>Move to</label><select name="status">{% for s in next_statuses if s != 'credited' %}<option value="{{ s }}">{{ VRMA_LABELS[s] }}</option>{% endfor %}</select></div>
+        <div><label>Replacement serial (if replaced)</label><input name="replacement_serial"></div>
+        <div><label>Reason (if rejected)</label><input name="reject_reason" placeholder="physical damage, burnt, sticker tampered"></div></div>
+      <label>Note</label><input name="note">
+      {% if r.data_consent == 'pending' %}<label style="color:var(--ink)"><input type="checkbox" name="consent_override" value="1" style="width:auto"> Send without the customer's data consent</label>{% endif %}
+      <p><button>Update vendor stage</button></p></form>
+    {% endif %}
+  </div>
+  {% if 'credited' in next_statuses %}
+  <div class="panel"><h2>Vendor gives credit instead</h2>
+    <form method="post"><input type="hidden" name="action" value="credit">
+      <div class="row"><div><label>Credit note no.</label><input name="credit_note_no"></div><div><label>Amount</label><input name="credit_amount" type="number" step="0.01"></div></div>
+      {% if r.mode == 'repair_return' and t %}<label>Give the customer this unit from our stock</label>
+      <select name="stock_serial"><option value="">- decide later -</option>{% for s in stock %}<option>{{ s.serial }}</option>{% endfor %}</select>{% endif %}
+      <p><button class="secondary">Record credit</button></p></form>
+  </div>{% endif %}
+  <div class="panel"><h2>Note</h2><form method="post"><input type="hidden" name="action" value="note"><input name="note" required><p><button class="secondary">Add note</button></p></form></div>
+</div>
+{% endblock %}

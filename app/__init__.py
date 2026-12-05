@@ -7,7 +7,7 @@ from flask import Flask
 
 from . import db
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 
 def data_dir():
@@ -86,6 +86,7 @@ def create_app(overrides=None):
         AWB_NOT_FOUND_HOURS=_env_int("AWB_NOT_FOUND_HOURS", 24),
         REMINDER_DAYS=[int(x) for x in env("REMINDER_DAYS", "60,30,7").split(",") if x.strip()],
         REPAIR_SLA_HOURS=_env_int("REPAIR_SLA_HOURS", 72),
+        VENDOR_DELAY_EXTENSION_DAYS=_env_int("VENDOR_DELAY_EXTENSION_DAYS", 7),
         # Commercial licensing: optional online revocation check (works offline without it)
         LICENSE_SERVER_URL=env("LICENSE_SERVER_URL", ""),
         VERSION=__version__,

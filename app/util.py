@@ -70,14 +70,26 @@ def next_number(name, prefix, width=4):
 
 
 def norm_phone(p):
-    """Keep digits; Indian 10-digit numbers get the 91 prefix so +91 98..., 098..., 98... all match."""
+    """Keep digits and add the country code, so +91 98..., 098... and 98... all match one customer.
+
+    The country code and national length come from the Region settings (India by default: 91, 10 digits).
+    """
     if not p:
         return ""
-    digits = re.sub(r"\D", "", str(p))
-    if len(digits) == 11 and digits.startswith("0"):
+    from . import region
+
+    r = region.get()
+    code, n = r["phone_code"], int(r["phone_len"] or 10)
+    raw = str(p).strip()
+    digits = re.sub(r"\D", "", raw)
+    if raw.startswith("00"):  # international dialling prefix
+        return digits[2:]
+    if raw.startswith("+"):
+        return digits
+    if len(digits) == n + 1 and digits.startswith("0"):
         digits = digits[1:]
-    if len(digits) == 10:
-        digits = "91" + digits
+    if len(digits) == n:
+        digits = code + digits
     return digits
 
 
@@ -90,4 +102,6 @@ def norm_address(channel, address):
 
 
 def money(v):
-    return f"₹{(v or 0):,.2f}"
+    from . import region
+
+    return f"{region.get()['currency_symbol']}{(v or 0):,.2f}"

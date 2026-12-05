@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% from "_macros.html" import tbadge with context %}
+{% block title %}Vendor RMAs{% endblock %}
+{% block content %}
+<h1>Vendor RMAs</h1>
+<p class="sub">The vendor side of every repair: what is with which vendor, since when, and when it is due back.</p>
+<div class="panel">
+  <p>{% for k, label in [('open','Open'),('overdue','Overdue at vendor'),('all','All')] %}
+    <a class="badge {{ 'b-acc' if view == k }}" href="{{ url_for('ui.rmas', view=k) }}">{{ label }}</a> {% endfor %}</p>
+  <table><tr><th>RMA</th><th>Item</th><th>Customer / ticket</th><th>Vendor</th><th>Vendor stage</th><th>Days at vendor</th><th>Expected back</th><th>Cover</th></tr>
+  {% for r in rows %}{% set late = r.expected_back and r.expected_back < today and r.status in ('dispatched','at_vendor','in_repair') %}
+  <tr><td><a href="{{ url_for('ui.rma', rid=r.id) }}">{{ r.number }}</a><br><span class="muted">{{ r.vendor_rma_no or 'no vendor no. yet' }}</span></td>
+    <td>{{ (r.part_type or '').upper() }} {{ r.serial }}<br><span class="muted">{{ r.brand }} {{ r.model }}</span></td>
+    <td>{{ r.customer or 'our stock' }}<br>{% if r.ticket %}<a href="{{ url_for('ui.ticket', tid=r.ticket_id) }}">{{ r.ticket }}</a>{% endif %}
+      {% if r.mode == 'advance_replacement' %} <span class="badge b-acc">advance</span>{% endif %}</td>
+    <td>{{ r.vendor }}</td>
+    <td><span class="badge {{ 'b-good' if r.status in ('received_back','closed','repaired','replaced','credited') else ('b-bad' if r.status == 'rejected' else '') }}">{{ VRMA_LABELS[r.status] }}</span></td>
+    <td>{{ days(r) if days(r) is not none else '-' }}</td>
+    <td>{% if late %}<span class="badge b-bad">{{ r.expected_back }} overdue</span>{% else %}{{ r.expected_back or '-' }}{% endif %}</td>
+    <td><span class="badge {{ 'b-warn' if r.cover_case in ('customer_only','none','unknown') else 'b-good' }}">{{ r.cover_case }}</span></td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No vendor RMAs. Raise one from a ticket ("Send to vendor").</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

@@ -16,7 +16,7 @@
   <form method="post">
     <label>Name</label><input name="name" required>
     <div class="row"><div><label>Mobile (WhatsApp)</label><input name="phone"></div><div><label>Email</label><input name="email"></div></div>
-    <div class="row"><div><label>GSTIN</label><input name="gstin"></div>
+    <div class="row"><div><label>{{ region.tax_id_label }}</label><input name="gstin"></div>
       <div><label>Preferred channel</label><select name="preferred_channel"><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="email">Email</option></select></div>
       <div><label>SLA tier</label><select name="sla_tier"><option>standard</option><option>premium</option></select></div></div>
     <label>Address</label><textarea name="address"></textarea>

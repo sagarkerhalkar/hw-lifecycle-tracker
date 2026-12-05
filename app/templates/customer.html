@@ -2,14 +2,14 @@
 {% block title %}{{ c.name }}{% endblock %}
 {% block content %}
 <h1>{{ c.name }} {% if not c.verified %}<span class="badge b-warn">unverified - created from a message</span>{% endif %}</h1>
-<p class="sub">{{ c.gstin or 'No GSTIN' }} · {{ c.sla_tier }} SLA · <a href="{{ url_for('ui.invoice_new', customer_id=c.id) }}">New invoice</a> · <a href="{{ url_for('ui.ticket_new') }}">New ticket</a></p>
+<p class="sub">{{ c.gstin or 'No ' ~ region.tax_id_label }} · {{ c.sla_tier }} SLA · <a href="{{ url_for('ui.invoice_new', customer_id=c.id) }}">New invoice</a> · <a href="{{ url_for('ui.ticket_new') }}">New ticket</a></p>
 <div class="grid g2">
   <div class="panel">
     <h2>Details</h2>
     <form method="post">
       <label>Name</label><input name="name" value="{{ c.name }}">
       <div class="row"><div><label>Mobile</label><input name="phone" value="{{ c.phone or '' }}"></div><div><label>Email</label><input name="email" value="{{ c.email or '' }}"></div></div>
-      <div class="row"><div><label>GSTIN</label><input name="gstin" value="{{ c.gstin or '' }}"></div>
+      <div class="row"><div><label>{{ region.tax_id_label }}</label><input name="gstin" value="{{ c.gstin or '' }}"></div>
         <div><label>Preferred channel</label><select name="preferred_channel">{% for ch in ['whatsapp','telegram','email','google_chat'] %}<option {{ 'selected' if c.preferred_channel == ch }}>{{ ch }}</option>{% endfor %}</select></div>
         <div><label>SLA</label><select name="sla_tier">{% for s in ['standard','premium'] %}<option {{ 'selected' if c.sla_tier == s }}>{{ s }}</option>{% endfor %}</select></div></div>
       <label>Address</label><textarea name="address">{{ c.address or '' }}</textarea>

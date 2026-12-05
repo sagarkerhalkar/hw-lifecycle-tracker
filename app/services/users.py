@@ -1,0 +1,129 @@
+"""Staff logins and roles.
+
+Roles, from most to least access:
+  owner    everything, including licence, branding, region and staff logins
+  manager  everything except those owner-only pages
+  service  tickets, repairs, vendor RMAs, shipments, inbox, stock inward of parts
+  sales    customers, invoices, contracts, products, stock
+  viewer   reads every screen, changes nothing
+Every change is stamped with the username in the ticket / asset / RMA history.
+"""
+from flask import current_app
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from ..db import all_, one, run
+from ..util import now_s
+
+ROLES = {
+    "owner": "Owner - everything",
+    "manager": "Manager - everything except licence, branding, region and logins",
+    "service": "Service - tickets, repairs, vendor RMAs, shipments, inbox",
+    "sales": "Sales - customers, invoices, contracts, products, stock",
+    "viewer": "Viewer - read only",
+}
+
+OWNER_ONLY = {"ui.license_page", "ui.branding_page", "ui.users", "ui.region"}
+SERVICE_WRITE = {"ui.ticket_new", "ui.ticket", "ui.ticket_receipt", "ui.shipment_action", "ui.inbox", "ui.rma",
+                 "ui.serials_read", "ui.asset_parts", "ui.customers", "ui.run_jobs", "ui.stock"}
+SALES_WRITE = {"ui.customers", "ui.customer", "ui.invoice_new", "ui.invoice_cancel", "ui.invoices_import",
+               "ui.assign_serials", "ui.contracts", "ui.products", "ui.stock", "ui.serials_read", "ui.asset_parts",
+               "ui.ticket_new"}
+ALWAYS = {"ui.login", "ui.logout", "ui.account"}
+
+
+def allowed(role, endpoint, method):
+    """True if a user with this role may call this endpoint with this HTTP method."""
+    if endpoint in ALWAYS or role == "owner":
+        return True
+    if endpoint in OWNER_ONLY:
+        return False
+    if method in ("GET", "HEAD") or role == "manager":
+        return True
+    if role == "service":
+        return endpoint in SERVICE_WRITE
+    if role == "sales":
+        return endpoint in SALES_WRITE
+    return False  # viewer
+
+
+def ensure_owner():
+    """Create the first owner from ADMIN_USER / ADMIN_PASSWORD when there are no logins yet."""
+    if one("SELECT id FROM users LIMIT 1"):
+        return
+    cfg = current_app.config
+    run("INSERT INTO users(username, name, password_hash, role, created_at) VALUES(?,?,?,?,?)",
+        (cfg["ADMIN_USER"], "Owner", generate_password_hash(cfg["ADMIN_PASSWORD"]), "owner", now_s()))
+
+
+def authenticate(username, password):
+    ensure_owner()
+    u = one("SELECT * FROM users WHERE username = ? AND active = 1", ((username or "").strip(),))
+    if u and check_password_hash(u["password_hash"], password or ""):
+        run("UPDATE users SET last_login = ? WHERE id = ?", (now_s(), u["id"]))
+        return u
+    return None
+
+
+def get(uid):
+    return one("SELECT * FROM users WHERE id = ?", (uid,))
+
+
+def by_name(username):
+    return one("SELECT * FROM users WHERE username = ?", (username,))
+
+
+def list_users():
+    return all_("SELECT * FROM users ORDER BY active DESC, role, username")
+
+
+def active_count():
+    return one("SELECT count(*) n FROM users WHERE active = 1")["n"]
+
+
+def _check_seats(extra=1):
+    from .. import licensing
+
+    cap = licensing.status().get("max_users")
+    if cap and active_count() + extra > cap:
+        raise ValueError(f"Your licence allows {cap} active logins - deactivate one or upgrade the licence")
+
+
+def create(username, password, role="service", name=None, email=None):
+    username = (username or "").strip()
+    if not username or not password:
+        raise ValueError("Username and password are required")
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if role not in ROLES:
+        raise ValueError("Unknown role")
+    if by_name(username):
+        raise ValueError("That username is taken")
+    _check_seats()
+    return run("INSERT INTO users(username, name, email, password_hash, role, created_at) VALUES(?,?,?,?,?,?)",
+               (username, name, email, generate_password_hash(password), role, now_s()))
+
+
+def _owners_left(excluding):
+    return one("SELECT count(*) n FROM users WHERE role = 'owner' AND active = 1 AND id != ?", (excluding,))["n"]
+
+
+def update(uid, role=None, active=None, name=None, email=None):
+    u = get(uid)
+    if not u:
+        raise ValueError("User not found")
+    if role and role not in ROLES:
+        raise ValueError("Unknown role")
+    losing_owner = u["role"] == "owner" and ((role and role != "owner") or active is False)
+    if losing_owner and not _owners_left(uid):
+        raise ValueError("Keep at least one active owner")
+    if active and not u["active"]:
+        _check_seats()
+    run("UPDATE users SET role = COALESCE(?, role), active = COALESCE(?, active), name = COALESCE(?, name),"
+        " email = COALESCE(?, email) WHERE id = ?",
+        (role, None if active is None else int(active), name, email, uid))
+
+
+def set_password(uid, password):
+    if not password or len(password) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    run("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), uid))

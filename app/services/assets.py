@@ -263,14 +263,30 @@ def coverage_on(asset_id, on=None):
 
 
 def replace_asset(old_asset_id, new_serial, actor="staff", ticket_id=None):
-    """Swap a unit: the new serial inherits remaining warranties and contracts; the old one is closed."""
+    """Swap a whole unit: the new serial inherits remaining warranties and contracts; the old one is closed.
+
+    The new serial can be a unit from our stock (advance replacement) or one sent by the vendor.
+    """
     old = one("SELECT * FROM assets WHERE id = ?", (old_asset_id,))
-    new_id = run(
-        "INSERT INTO assets(serial, product_id, customer_id, invoice_id, purchase_date, location, assigned_user, created_at)"
-        " VALUES(?,?,?,?,?,?,?,?)",
-        (new_serial.strip().upper(), old["product_id"], old["customer_id"], old["invoice_id"],
-         old["purchase_date"], old["location"], old["assigned_user"], now_s()),
-    )
+    new_serial = new_serial.strip().upper()
+    stock = get_asset_by_serial(new_serial)
+    if stock and stock["status"] != "in_stock":
+        raise ValueError(f"Serial {new_serial} is already in use (asset #{stock['id']}, {stock['status']})")
+    if stock:
+        run("UPDATE assets SET customer_id = ?, invoice_id = ?, purchase_date = ?, status = 'in_use', location = ?,"
+            " assigned_user = ?, parent_asset_id = ?, kind = ?, serial_source = 'stock' WHERE id = ?",
+            (old["customer_id"], old["invoice_id"], old["purchase_date"], old["location"], old["assigned_user"],
+             old["parent_asset_id"], old["kind"], stock["id"]))
+        new_id = stock["id"]
+    else:
+        new_id = run(
+            "INSERT INTO assets(serial, product_id, customer_id, invoice_id, purchase_date, location, assigned_user,"
+            " kind, part_type, tracking, parent_asset_id, slot, serial_source, created_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (new_serial, old["product_id"], old["customer_id"], old["invoice_id"], old["purchase_date"],
+             old["location"], old["assigned_user"], old["kind"], old["part_type"], old["tracking"],
+             old["parent_asset_id"], old["slot"], "replacement", now_s()),
+        )
     t = today().isoformat()
     for w in warranties_for(old_asset_id):
         if w["end_date"] >= t:

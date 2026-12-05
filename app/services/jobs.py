@@ -76,6 +76,9 @@ def run_all():
         "warranty_reminders": warranty_reminders(),
         "sla_alerts": sla_check(),
     }
+    from . import vendor_rma
+
+    summary["vendor_rma_alerts"] = len(vendor_rma.checks())
     expire_contracts()
     summary["notifications_resent"] = notify.retry_failed()
     from ..licensing import check_online

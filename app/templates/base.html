@@ -14,6 +14,8 @@
     <a href="{{ url_for('ui.inbox') }}" class="{{ 'active' if ep == 'ui.inbox' }}">Inbox (all channels)</a>
     <a href="{{ url_for('ui.tickets_list') }}" class="{{ 'active' if ep.startswith('ui.ticket') }}">Tickets</a>
     <a href="{{ url_for('ui.shipments') }}" class="{{ 'active' if ep == 'ui.shipments' }}">Shipments</a>
+    <a href="{{ url_for('ui.rmas') }}" class="{{ 'active' if ep in ('ui.rmas', 'ui.rma') }}">Vendor RMAs</a>
+    <a href="{{ url_for('ui.vendors') }}" class="{{ 'active' if ep == 'ui.vendors' }}">Vendors</a>
     <div class="sep"></div>
     <a href="{{ url_for('ui.invoices') }}" class="{{ 'active' if ep.startswith('ui.invoice') }}">Invoices</a>
     <a href="{{ url_for('ui.assets_list') }}" class="{{ 'active' if ep.startswith('ui.asset') }}">Assets &amp; parts</a>
@@ -24,8 +26,13 @@
     <div class="sep"></div>
     <a href="{{ url_for('ui.notifications') }}" class="{{ 'active' if ep == 'ui.notifications' }}">Notification log</a>
     <a href="{{ url_for('ui.settings') }}" class="{{ 'active' if ep == 'ui.settings' }}">Channels &amp; setup</a>
+    {% if role == 'owner' %}
+    <a href="{{ url_for('ui.users') }}" class="{{ 'active' if ep == 'ui.users' }}">Staff logins</a>
+    <a href="{{ url_for('ui.region') }}" class="{{ 'active' if ep == 'ui.region' }}">Country settings</a>
     <a href="{{ url_for('ui.branding_page') }}" class="{{ 'active' if ep == 'ui.branding_page' }}">Branding</a>
     <a href="{{ url_for('ui.license_page') }}" class="{{ 'active' if ep == 'ui.license_page' }}">Licence <span class="badge" style="font-size:10.5px">{{ lic.label }}</span></a>
+    {% endif %}
+    <a href="{{ url_for('ui.account') }}" class="{{ 'active' if ep == 'ui.account' }}">{{ session.user }} · {{ role }}</a>
     <a href="{{ url_for('ui.logout') }}">Log out</a>
     <div class="ver">v{{ version }}</div>
   </nav>

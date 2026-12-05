@@ -141,7 +141,7 @@ def record_event(sid, status, description=None, location=None, event_time=None, 
     run("UPDATE shipments SET status = ?, last_event = ?, last_event_at = ?, delivered_at = ? WHERE id = ?",
         (status, description or STATUSES[status], event_time,
          event_time if status == "delivered" else s["delivered_at"], sid))
-    if changed and s["ticket_id"]:
+    if changed and (s["ticket_id"] or s["vendor_rma_id"]):
         _on_status_change(get(sid), status, description)
     return changed
 
@@ -154,6 +154,15 @@ def _try_status(ticket_id, new_status, note):
 
 
 def _on_status_change(s, status, description):
+    if s["vendor_rma_id"]:
+        from . import vendor_rma
+
+        vendor_rma.on_shipment(s, status)
+        if status in ("failed_attempt", "rto", "exception"):
+            notify.team_event("delivery_failed", {"awb": s["awb"], "courier": courier_name(s["courier"]),
+                                                  "ticket": "vendor RMA", "status_label": STATUSES[status]},
+                              s["ticket_id"], dedupe_key=f"df:{s['id']}:{status}")
+        return  # vendor-side movements are internal - the customer gets plain updates from the RMA instead
     t = T.get(s["ticket_id"])
     ctx = T.context(t, awb=s["awb"], courier=courier_name(s["courier"]), direction=s["direction"],
                     status_label=STATUSES[status], detail=description or "", track_url=track_url(s["awb"]))
@@ -270,6 +279,8 @@ def check_alerts():
     for s in all_("SELECT * FROM shipments WHERE status NOT IN ('delivered', 'rto')"):
         t = T.get(s["ticket_id"]) if s["ticket_id"] else None
         base = T.context(t) if t else {"ticket": "-", "customer": "-"}
+        if s["vendor_rma_id"]:
+            t = None  # vendor shipments: team alerts only; the RMA sends the customer plain updates
         ctx = dict(base, awb=s["awb"], courier=courier_name(s["courier"]), last_event=s["last_event"] or "-",
                    expected=s["expected_date"] or "-")
         created = parse_dt(s["created_at"])

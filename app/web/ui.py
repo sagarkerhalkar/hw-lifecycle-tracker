@@ -1,15 +1,15 @@
 """Staff web console."""
 import functools
-import hmac
 
 from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, session, url_for
 
+from .. import region as region_mod
 from ..db import all_, commit, one, run
 from ..services import assets as A
 from ..services import health, intake, invoicing, jobs
 from ..services import shipping as S
 from ..services import tickets as T
-from ..util import today
+from ..util import now_s, today
 
 bp = Blueprint("ui", __name__)
 
@@ -23,6 +23,26 @@ def login_required(view):
     return wrapped
 
 
+@bp.before_request
+def _permissions():
+    """Every request re-checks the login (so a deactivated user is out at once) and the role's rights."""
+    from ..services import users as U
+
+    if request.endpoint in ("ui.login", None) or not session.get("user"):
+        return None
+    u = U.by_name(session["user"])
+    if not u or not u["active"]:
+        session.clear()
+        return redirect(url_for("ui.login"))
+    session["role"] = u["role"]
+    if not U.allowed(u["role"], request.endpoint, request.method):
+        flash(f"Your role ({u['role']}) cannot do that - ask the owner")
+        if request.method == "GET":
+            return redirect(url_for("ui.dashboard"))
+        return redirect(request.referrer or url_for("ui.dashboard"))
+    return None
+
+
 @bp.app_context_processor
 def _globals():
     from .. import branding, licensing
@@ -30,7 +50,14 @@ def _globals():
     brand = branding.get()
     lic = licensing.status()
     show_powered = not (brand["hide_powered_by"] and "white_label" in lic.get("features", []))
-    return {"STATUS_LABELS": T.STATUS_LABELS, "COVERAGE_LABELS": T.COVERAGE_LABELS, "SHIP_STATUSES": S.STATUSES,
+    from .. import region
+    from ..services import users as U
+    from ..services import vendor_rma as V
+
+    role = session.get("role", "viewer")
+    return {"region": region.get(), "role": role, "can": lambda ep, m="POST": U.allowed(role, ep, m),
+            "STATUS_LABELS": T.STATUS_LABELS, "COVERAGE_LABELS": T.COVERAGE_LABELS, "SHIP_STATUSES": S.STATUSES,
+            "VRMA_LABELS": V.STATUS_LABELS, "COVER_TEXT": V.COVER_TEXT,
             "courier_name": S.courier_name, "company": brand["brand_name"], "brand": brand, "lic": lic,
             "show_powered_by": show_powered, "version": current_app.config["VERSION"]}
 
@@ -46,11 +73,15 @@ def _done(msg, endpoint, **kw):
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        cfg = current_app.config
-        if (hmac.compare_digest(request.form.get("user", ""), cfg["ADMIN_USER"])
-                and hmac.compare_digest(request.form.get("password", ""), cfg["ADMIN_PASSWORD"])):
-            session["user"] = cfg["ADMIN_USER"]
-            return redirect(request.args.get("next") or url_for("ui.dashboard"))
+        from ..services import users as U
+
+        u = U.authenticate(request.form.get("user", ""), request.form.get("password", ""))
+        commit()
+        if u:
+            session.clear()
+            session["user"], session["role"] = u["username"], u["role"]
+            nxt = request.args.get("next") or ""
+            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("ui.dashboard"))
         flash("Wrong user or password")
     return render_template("login.html")
 
@@ -188,7 +219,7 @@ def invoice_new():
             if not kind:
                 continue
             ln = {"qty": f.get(f"qty_{i}") or 1, "unit_price": f.get(f"price_{i}") or 0,
-                  "gst_rate": f.get(f"gst_{i}") or 18, "serials": f.get(f"serials_{i}"),
+                  "gst_rate": f.get(f"gst_{i}") or region_mod.tax_rate(), "serials": f.get(f"serials_{i}"),
                   "description": f.get(f"desc_{i}") or None, "components": f.get(f"components_{i}"),
                   "parent_serial": (f.get(f"parent_{i}") or "").strip() or None}
             if kind == "product":
@@ -355,7 +386,8 @@ def ticket(tid):
                          tracking_source=f.get("tracking_source", "auto"))
                 msg = "Shipment added - tracking starts automatically"
             elif action == "invoice":
-                inv = T.create_service_invoice(tid, float(f["amount"]), f.get("description"), float(f.get("gst") or 18), user)
+                rate = float(f.get("gst") or region_mod.tax_rate())
+                inv = T.create_service_invoice(tid, float(f["amount"]), f.get("description"), rate, user)
                 return _done("Service invoice created", "ui.invoice", iid=inv)
             elif action == "part":
                 device_id = int(f["device_id"])
@@ -372,6 +404,22 @@ def ticket(tid):
                     t, part=(f.get("part_type") or "part").upper(), new_serial=(f.get("new_serial") or "").upper()),
                     tid)
                 msg = "Part replaced and traced (old part, new part, warranty)"
+            elif action == "rma":
+                from ..services import vendor_rma as V
+
+                rid = V.create(int(f["asset_id"]), int(f["vendor_id"]), tid, f.get("fault") or t["subject"],
+                               f.get("mode", "repair_return"), f.get("vendor_rma_no") or None,
+                               f.get("sla_days") or None, f.get("purchase_date") or None, f.get("purchase_ref") or None,
+                               f.get("vendor_months") or None, f.get("advance_serial") or None, user,
+                               route=f.get("route", "via_shop"), return_to=f.get("return_to") or None)
+                return _done("Vendor RMA raised - track it on the vendor side", "ui.rma", rid=rid)
+            elif action == "inspect":
+                acc = ", ".join(request.form.getlist("accessories") + ([f["acc_other"]] if f.get("acc_other") else []))
+                run("UPDATE tickets SET accessories = ?, condition_notes = ? WHERE id = ?",
+                    (acc or None, f.get("condition_notes") or None, tid))
+                T.add_note(tid, f"Received with: {acc or 'nothing extra'}. Condition: {f.get('condition_notes') or '-'}",
+                           user)
+                msg = "Inspection saved - print the job sheet for the customer"
             elif action == "link_asset":
                 a = A.get_asset_by_serial(f["serial"])
                 if not a:
@@ -395,7 +443,13 @@ def ticket(tid):
         device = A.get_asset(a["parent_asset_id"]) if a["parent_asset_id"] else a
     parts = A.components(device["id"]) if device else []
     customer = A.get_customer(t["customer_id"]) if t["customer_id"] else None
+    from ..services import vendor_rma as V
+
+    rma_items = ([device] + list(parts)) if device else ([a] if a else [])
+    default_vendor = V.vendor_by_name(a["supplier"]) if a and a["supplier"] else None
     return render_template("ticket.html", device=device, parts=parts, part_types=A.PART_TYPES, t=t, a=a, c=customer,
+                           rmas=V.for_ticket(tid), rma_items=rma_items,
+                           vendors=all_("SELECT * FROM vendors ORDER BY name"), default_vendor=default_vendor,
                            next_statuses=T.TRANSITIONS.get(t["status"], []), timeline=T.timeline(tid),
                            shipments=shipments, couriers=S.COURIERS,
                            invoices=all_("SELECT * FROM invoices WHERE ticket_id = ?", (tid,)),
@@ -697,3 +751,180 @@ def labels():
         rows = all_(f"SELECT a.*, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id"
                     f" WHERE a.id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)
     return render_template("labels.html", rows=rows, code128=serials.code128_svg, qr=serials.qr_svg)
+
+
+# ---------- vendors & vendor RMAs (the vendor side of a repair) ----------
+
+@bp.get("/tickets/<int:tid>/jobsheet")
+@login_required
+def jobsheet(tid):
+    t = T.get(tid)
+    a = A.get_asset(t["asset_id"]) if t["asset_id"] else None
+    p = A.get_product(a["product_id"]) if a else None
+    return render_template("jobsheet.html", t=t, a=a, p=p, c=A.get_customer(t["customer_id"]) if t["customer_id"] else None)
+
+
+@bp.route("/vendors", methods=["GET", "POST"])
+@login_required
+def vendors():
+    from ..services import vendor_rma as V
+
+    if request.method == "POST":
+        f = request.form
+        V.save_vendor(f["name"], f.get("kind", "distributor"), f.get("email") or None, f.get("phone") or None,
+                      f.get("rma_portal") or None, f.get("sla_days") or 10, f.get("address") or None,
+                      f.get("notes") or None, int(f["id"]) if f.get("id") else None)
+        return _done("Vendor saved", "ui.vendors")
+    suppliers = all_("SELECT DISTINCT supplier FROM assets WHERE supplier IS NOT NULL AND supplier NOT IN"
+                     " (SELECT name FROM vendors)")
+    return render_template("vendors.html", rows=V.scorecard(), kinds=V.VENDOR_KINDS, suppliers=suppliers)
+
+
+@bp.get("/rmas")
+@login_required
+def rmas():
+    from ..services import vendor_rma as V
+
+    view = request.args.get("view", "open")
+    sql = ("SELECT r.*, v.name vendor, a.serial, a.part_type, p.brand, p.model, t.number ticket, c.name customer"
+           " FROM vendor_rmas r JOIN vendors v ON v.id = r.vendor_id JOIN assets a ON a.id = r.asset_id"
+           " LEFT JOIN products p ON p.id = a.product_id LEFT JOIN tickets t ON t.id = r.ticket_id"
+           " LEFT JOIN customers c ON c.id = t.customer_id")
+    args = ()
+    if view == "open":
+        sql += " WHERE r.status != 'closed'"
+    elif view == "overdue":
+        sql += " WHERE r.status IN ('dispatched','at_vendor','in_repair') AND r.expected_back < ?"
+        args = (today().isoformat(),)
+    rows = all_(sql + " ORDER BY r.status = 'closed', r.expected_back IS NULL, r.expected_back, r.id DESC", args)
+    return render_template("rmas.html", rows=rows, view=view, today=today().isoformat(), days=V.days_at_vendor)
+
+
+@bp.route("/rmas/<int:rid>", methods=["GET", "POST"])
+@login_required
+def rma(rid):
+    from ..services import vendor_rma as V
+
+    r = V.get(rid)
+    if request.method == "POST":
+        f, user, action = request.form, session["user"], request.form.get("action")
+        try:
+            if action == "status":
+                fields = {}
+                for k in ("replacement_serial", "reject_reason", "vendor_rma_no"):
+                    if f.get(k):
+                        fields[k] = f[k].strip().upper() if k == "replacement_serial" else f[k].strip()
+                if f.get("consent_override"):
+                    fields["consent_override"] = True
+                V.set_status(rid, f["status"], f.get("note") or None, user, **fields)
+                msg = f"Vendor side: {V.STATUS_LABELS[f['status']]}"
+            elif action == "rma_no":
+                run("UPDATE vendor_rmas SET vendor_rma_no = ?, updated_at = ? WHERE id = ?", (f["vendor_rma_no"], now_s(), rid))
+                V.event(rid, None, f"Vendor RMA number: {f['vendor_rma_no']}", user)
+                if r["status"] == "requested":
+                    V.set_status(rid, "approved", f"Vendor RMA number {f['vendor_rma_no']}", user)
+                msg = "Vendor RMA number saved"
+            elif action == "shipment":
+                V.add_shipment(rid, f["direction"], f["awb"], f.get("courier") or None, user)
+                msg = "Shipment added and tracked"
+            elif action == "handed_over":  # direct route, customer walked in to the service centre - no courier
+                V.set_status(rid, "dispatched", f.get("note") or "Customer handed it to the service centre", user)
+                msg = "Recorded: with the service centre"
+            elif action == "collected":  # direct route, customer collected it from the service centre
+                V.set_status(rid, "delivered_to_customer", f.get("note") or "Customer collected it from the centre", user)
+                msg = "Recorded: back with the customer"
+            elif action == "credit":
+                V.credit_and_replace(rid, f.get("stock_serial") or None, f.get("credit_note_no") or None,
+                                     float(f["credit_amount"]) if f.get("credit_amount") else None, user)
+                msg = "Credit recorded"
+            elif action == "consent":
+                V.record_consent(rid, f["value"], user)
+                msg = "Consent recorded"
+            elif action == "note":
+                V.event(rid, None, f["note"], user)
+                msg = "Note added"
+            else:
+                msg = "Nothing to do"
+        except ValueError as exc:
+            get_db_rollback()
+            flash(str(exc))
+            return redirect(url_for("ui.rma", rid=rid))
+        return _done(msg, "ui.rma", rid=rid)
+    a = A.get_asset(r["asset_id"])
+    t = T.get(r["ticket_id"]) if r["ticket_id"] else None
+    return render_template(
+        "rma.html", r=r, a=a, p=A.get_product(a["product_id"]), v=V.get_vendor(r["vendor_id"]), t=t,
+        c=A.get_customer(t["customer_id"]) if t else None,
+        device=A.get_asset(r["device_asset_id"]) if r["device_asset_id"] else None,
+        events=all_("SELECT * FROM vendor_rma_events WHERE rma_id = ? ORDER BY id", (rid,)),
+        told=V.customer_view(r), next_statuses=V.TRANSITIONS.get(r["status"], []),
+        shipments=all_("SELECT * FROM shipments WHERE vendor_rma_id = ? ORDER BY id", (rid,)),
+        days=V.days_at_vendor(r), couriers=S.COURIERS, today=today().isoformat(),
+        stock=A.in_stock(a["product_id"], 50))
+
+
+# ---------- staff logins and country settings ----------
+
+@bp.route("/users", methods=["GET", "POST"])
+@login_required
+def users():
+    from .. import licensing
+    from ..services import users as U
+
+    if request.method == "POST":
+        f = request.form
+        try:
+            if f.get("action") == "create":
+                U.create(f["username"], f["password"], f.get("role", "service"), f.get("name") or None,
+                         f.get("email") or None)
+                msg = f"Login created for {f['username']}"
+            elif f.get("action") == "update":
+                U.update(int(f["uid"]), role=f.get("role") or None, active=f.get("active") == "1")
+                msg = "Login updated"
+            elif f.get("action") == "password":
+                U.set_password(int(f["uid"]), f["password"])
+                msg = "Password changed"
+            else:
+                msg = "Nothing to do"
+        except ValueError as exc:
+            get_db_rollback()
+            flash(str(exc))
+            return redirect(url_for("ui.users"))
+        return _done(msg, "ui.users")
+    return render_template("users.html", users=U.list_users(), roles=U.ROLES, active=U.active_count(),
+                           cap=licensing.status().get("max_users"))
+
+
+@bp.route("/account", methods=["GET", "POST"])
+@login_required
+def account():
+    from ..services import users as U
+
+    u = U.by_name(session["user"])
+    if request.method == "POST":
+        f = request.form
+        if not U.authenticate(u["username"], f.get("current", "")):
+            flash("Current password is wrong")
+            return redirect(url_for("ui.account"))
+        try:
+            U.set_password(u["id"], f.get("password", ""))
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(url_for("ui.account"))
+        return _done("Password changed", "ui.account")
+    return render_template("account.html", u=u, roles=U.ROLES)
+
+
+@bp.route("/region", methods=["GET", "POST"])
+@login_required
+def region():
+    from .. import region as R
+
+    if request.method == "POST":
+        try:
+            R.save(request.form)
+        except ValueError as exc:
+            flash(str(exc))
+            return redirect(url_for("ui.region"))
+        return _done("Country settings saved", "ui.region")
+    return render_template("region.html", r=R.get(), fields=R.FIELDS, presets=R.PRESETS)

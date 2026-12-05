@@ -17,7 +17,7 @@ FIELDS = {
     "brand_color": ("Main colour (hex)", None, "#1f6feb"),
     "brand_sidebar_color": ("Sidebar colour (hex)", None, "#111827"),
     "company_address": ("Address on invoices", "COMPANY_ADDRESS", ""),
-    "company_gstin": ("GSTIN on invoices", "COMPANY_GSTIN", ""),
+    "company_gstin": ("Tax ID on invoices (GSTIN / VAT / TRN)", "COMPANY_GSTIN", ""),
     "support_phone": ("Support phone", None, ""),
     "support_email": ("Support email", None, ""),
     "support_website": ("Website", None, ""),

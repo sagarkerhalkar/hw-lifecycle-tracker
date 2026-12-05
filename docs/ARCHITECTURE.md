@@ -12,7 +12,8 @@ hw-lifecycle-tracker/
 │   ├── __init__.py             create_app(): config from environment, blueprints, CLI (seed, run-jobs)
 │   ├── schema.sql              all tables (customers ... notifications)
 │   ├── db.py                   SQLite connection per request + tiny query helpers
-│   ├── util.py                 dates, Indian financial year, numbering, phone normalisation
+│   ├── util.py                 dates, Indian financial year, numbering, money and phone formats (from region.py)
+│   ├── region.py               country settings: currency, tax name and rate, tax ID label, phone code; presets
 │   ├── seed.py                 demo data
 │   ├── licensing.py            per-server licences: signed keys + activation codes, online/offline activation, trial
 │   ├── branding.py             white-label: name, logo, colours, contacts per dealer
@@ -22,6 +23,9 @@ hw-lifecycle-tracker/
 │   │   ├── serials.py          serials from photos (QR + OCR), PDFs, Excel/CSV distributor lists; Code 128 + QR labels
 │   │   ├── invoicing.py        manual invoices, plan lines -> contracts, CSV / Zoho import, CSV export
 │   │   ├── tickets.py          ticket status workflow, quotes, service invoices, timeline
+│   │   ├── vendor_rma.py       vendor side of a repair: four routes, RMA stages, both warranties, advance
+│   │   │                       replacement, credit, data consent, direct service-centre legs, overdue follow-up
+│   │   ├── users.py            staff logins, password hashes, roles and permissions, licence user limit
 │   │   ├── shipping.py         shipments, courier detection, tracking providers, alerts, receipt OCR
 │   │   ├── intake.py           omnichannel bot: message -> customer -> intent -> ticket / reply
 │   │   ├── notify.py           notification hub: templates, channel routing, de-duplication, log
@@ -120,6 +124,11 @@ erDiagram
     ASSETS ||--o{ ASSET_EVENTS : history
     ASSETS ||--o{ HEALTH_READINGS : reports
     ASSETS ||--o{ TICKETS : "serviced in"
+    TICKETS ||--o{ VENDOR_RMAS : "sent to vendor as"
+    VENDORS ||--o{ VENDOR_RMAS : handles
+    ASSETS ||--o{ VENDOR_RMAS : "faulty item"
+    VENDOR_RMAS ||--o{ VENDOR_RMA_EVENTS : "every stage"
+    VENDOR_RMAS ||--o{ SHIPMENTS : "courier legs"
     ASSETS |o--o| ASSETS : "replaced by"
     ASSETS ||--o{ PART_REPLACEMENTS : "device"
     TICKETS ||--o{ PART_REPLACEMENTS : "done on"
@@ -283,6 +292,20 @@ sequenceDiagram
 | `sla_check` | Team alert for tickets due within 6 hours |
 | `expire_contracts` | Marks ended contracts expired |
 | `poll_email` | Reads the support mailbox over IMAP and feeds the intake bot |
+
+## Staff roles
+
+| Role | Can change | Cannot |
+| --- | --- | --- |
+| Owner | Everything | - |
+| Manager | Everything below | Licence, branding, country settings, staff logins |
+| Service | Tickets, vendor RMAs, shipments, inbox, stock inward, parts | Invoices, contracts, products |
+| Sales | Customers, invoices, contracts, products, stock | Tickets beyond opening one, RMAs |
+| Viewer | Nothing (reads every screen) | Any change |
+
+Rights are checked on every request (`users.allowed`), so a deactivated login is signed out at once. The first owner
+comes from `ADMIN_USER` / `ADMIN_PASSWORD`; passwords are stored as salted hashes. The repair flow with both sides
+and the four routes is in [REPAIR_FLOW.md](REPAIR_FLOW.md).
 
 ## Security notes
 

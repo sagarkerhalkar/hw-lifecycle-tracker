@@ -29,7 +29,20 @@ CUSTOMER_TEMPLATES = {
     "diagnosed": "Ticket {ticket}: diagnosis done - {note}. Cover: {coverage}.",
     "quote_sent": "Ticket {ticket}: this repair is not under cover. Estimate {amount} incl. GST. "
                   "Reply APPROVE {ticket} to go ahead or DECLINE {ticket} to get it back unrepaired.",
-    "sent_to_oem": "Ticket {ticket}: device sent to the manufacturer service centre. RMA ref {oem_rma}.",
+    "sent_to_oem": "Ticket {ticket}: your {asset} is with our service partner. {note}",
+    "vendor_update": "Ticket {ticket}: update from our service partner - {note}",
+    "direct_service": "Ticket {ticket}: please take or send your {asset} directly to {vendor}, {vendor_address} "
+                      "{vendor_phone}. Quote reference {vendor_rma}. Back up your data first. We will follow up with "
+                      "them and keep you updated here.",
+    "direct_return": "Ticket {ticket}: {vendor} has sent your {asset} back to you. AWB {awb} - track live: {track_url}",
+    "vendor_rejected": "Ticket {ticket}: our service partner did not accept the warranty claim ({reason}). "
+                       "We will share your options shortly.",
+    "vendor_delay": "Ticket {ticket}: our service partner is taking longer than expected. We are following up; "
+                    "new estimate {expected}.",
+    "advance_replacement": "Ticket {ticket}: we have issued you a replacement from our stock - serial {new_serial}. "
+                           "Your remaining warranty carries over to it.",
+    "data_consent": "Ticket {ticket}: your {asset} stores data and must go to our service partner, who may erase it. "
+                    "Please back up what you need, then reply BACKUP DONE {ticket} or WIPE OK {ticket}.",
     "repaired": "Ticket {ticket}: repair completed. We will dispatch it back to you shortly.",
     "replaced": "Ticket {ticket}: a replacement unit has been issued, new serial {new_serial}. "
                 "Your remaining warranty carries over to it.",
@@ -59,6 +72,18 @@ TEAM_TEMPLATES = {
     "quote_declined": "Customer DECLINED quote on ticket {ticket}.",
     "renewal_interest": "{customer} wants to renew cover for {serial}. Call them back.",
     "feedback": "Feedback on ticket {ticket}: {rating}/5 from {customer}.",
+    "vendor_no_response": "Vendor {vendor} has not issued an RMA number for {rma} ({serial}) in {days} days.",
+    "vendor_overdue": "OVERDUE at vendor: {rma} ({serial}) with {vendor} since {dispatched}, expected {expected}. "
+                      "Ticket {ticket}.",
+    "vendor_rejected": "Vendor {vendor} REJECTED {rma} ({serial}): {reason}. Prepare a quote on ticket {ticket}.",
+    "back_not_returned": "{rma} ({serial}) came back from {vendor} on {received} but ticket {ticket} is not returned yet.",
+    "cover_gap": "Cover gap on {rma} ({serial}): customer covered till {customer_end}, vendor only till "
+                 "{vendor_end}. This repair may be at our cost.",
+}
+
+VENDOR_TEMPLATES = {
+    "vendor_reminder": "Reminder from {company}: RMA {vendor_rma} (our ref {rma}) for serial {serial} was sent to you on "
+                       "{dispatched} and was expected back by {expected}. Please share the status.",
 }
 
 # Customer events that also go by email (documents, money).
@@ -168,6 +193,15 @@ def retry_failed(max_attempts=5):
             (status, error, now_s() if status in ("sent", "dry_run") else None, n["id"]))
         done += status == "sent"
     return done
+
+
+def vendor_event(vendor, event, ctx=None, ticket_id=None, dedupe_key=None):
+    """Email a vendor (RMA reminders). Logged like every other message."""
+    if not vendor or not vendor["email"]:
+        return None
+    body = render(VENDOR_TEMPLATES, event, ctx)
+    return _record_and_send(event, "email", vendor["email"], body, "vendor", None, ticket_id, dedupe_key,
+                            subject=f"RMA reminder - {ctx.get('vendor_rma') or ctx.get('rma')}")
 
 
 def reply(channel, address, text, customer_id=None, ticket_id=None):

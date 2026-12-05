@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Country settings{% endblock %}
+{% block content %}
+<h1>Country settings</h1>
+<p class="sub">Currency, tax and phone numbers for the country you sell in. Invoices, quotes, messages and phone matching all follow these.</p>
+<div class="grid g2">
+  <div class="panel"><h2>Start from a country</h2>
+    <form method="post"><input type="hidden" name="apply_preset" value="1">
+      <label>Country</label><select name="country">{% for code, (name, _) in presets.items() %}<option value="{{ code }}" {{ 'selected' if code == r.country }}>{{ name }}</option>{% endfor %}</select>
+      <p><button>Apply country defaults</button></p></form>
+    <p class="muted">Then adjust any value on the right. Existing invoices keep the amounts they were issued with.</p>
+  </div>
+  <div class="panel"><h2>Values in use</h2>
+    <form method="post"><input type="hidden" name="country" value="{{ r.country }}">
+      {% for k, label in fields.items() %}<label>{{ label }}</label><input name="{{ k }}" value="{{ r[k] }}">{% endfor %}
+      <p><button>Save</button></p></form>
+    <p class="muted">Example: {{ 125000|money }} · {{ r.tax_name }} {{ r.tax_rate }}% · phone +{{ r.phone_code }} followed by {{ r.phone_len }} digits</p>
+  </div>
+</div>
+{% endblock %}
