@@ -80,6 +80,13 @@
       <label>Note</label><input name="note">
       {% if r.data_consent == 'pending' %}<label style="color:var(--ink)"><input type="checkbox" name="consent_override" value="1" style="width:auto"> Send without the customer's data consent</label>{% endif %}
       <p><button>Update vendor stage</button></p></form>
+    {% if r.status in ('at_vendor', 'in_repair') %}
+    <form method="post" class="row" style="align-items:end;margin-top:10px"><input type="hidden" name="action" value="part_replaced">
+      <div><label>Or: vendor replaced a part inside it (unit keeps its serial)</label><select name="part_type">
+        {% for k, v in part_names.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div><label>New part serial (if any)</label><input name="part_serial"></div>
+      <div><label>Vendor charge (if any)</label><input name="charge" type="number" step="0.01" min="0" style="width:100px"></div>
+      <div style="flex:0"><button class="secondary">Record</button></div></form>{% endif %}
     {% endif %}
   </div>
   {% if 'credited' in next_statuses %}

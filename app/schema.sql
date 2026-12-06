@@ -430,3 +430,16 @@ CREATE TABLE IF NOT EXISTS ticket_costs (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ticket_costs_ticket ON ticket_costs(ticket_id);
+
+-- Files imported from the shop's billing / stock software (uploaded or picked up from the sync folder)
+CREATE TABLE IF NOT EXISTS sync_log (
+    id INTEGER PRIMARY KEY,
+    filename TEXT NOT NULL,
+    kind TEXT NOT NULL,                       -- sales | purchases
+    via TEXT NOT NULL DEFAULT 'upload',       -- upload | folder | api
+    created INTEGER NOT NULL DEFAULT 0,
+    skipped INTEGER NOT NULL DEFAULT 0,
+    errors TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL
+);

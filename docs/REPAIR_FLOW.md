@@ -7,6 +7,43 @@ Every faulty item is tracked on two linked records:
 
 This works for any item or part: RAM, SSD, HDD, GPU, CPU, motherboard, PSU, battery, display, keyboard, monitor, printer, UPS, laptop or desktop. Both records carry a date for every stage, and both warranties are compared side by side. Every courier leg is tracked, including couriers with no API (AWB or receipt photo).
 
+## Map: the three stories
+
+Who covers the item decides where it goes. Each story below is played step by step with pictures in
+[stories/STORIES.md](stories/STORIES.md).
+
+```mermaid
+flowchart TD
+    S[Sale recorded: serials, warranty, who gives it<br/>OEM for brand items, shop for assembled PCs] --> C[Complaint on WhatsApp / Telegram / any channel]
+    C --> W{Cover today?}
+    W -- Manufacturer warranty --> O[Bot gives the NEAREST brand service centre<br/>by PIN code / city]
+    W -- Shop warranty or AMC --> SH[Bot gives the shop address]
+    W -- Not covered --> Q[Estimate + payment link<br/>UPI / Razorpay, confirmed by itself]
+    Q --> SH
+    O --> D1[Customer sends DOCKET no. OEM<br/>courier tracked live, OEM case opened]
+    SH --> D2[Customer sends DOCKET no.<br/>courier tracked live]
+    D1 --> AO[Delivered at OEM: customer, engineer, owner told]
+    D2 --> AS[Delivered at shop: customer, engineer, owner told]
+    AO --> OD{OEM on its own page}
+    OD -- Part replaced --> P1[e.g. RAM: unit keeps serial and warranty]
+    OD -- Unit replaced --> P2[new serial + warranty rule]
+    OD -- Repaired --> P3[same serial]
+    AS --> SD{Engineer decides per part}
+    SD -- Shop can fix --> P4[repair / replace in-house, parts from stock]
+    SD -- Needs a vendor --> V[Part to ITS vendor: HDD to HDD vendor,<br/>SMPS to SMPS vendor - tracked both ways]
+    V --> P5[Job done when the LAST part is back]
+    P1 & P2 & P3 --> B1[OEM couriers it back - tracked live]
+    P4 & P5 --> B2[Shop couriers it back - tracked live]
+    B1 & B2 --> E[Delivered: customer confirms; engineer and owner told<br/>warranty status, costing, service history updated]
+```
+
+| Story | Item | Cover | Goes to | Outcome recorded |
+| --- | --- | --- | --- | --- |
+| 1 Sagar | Dell laptop | Manufacturer | Nearest Dell centre (Pune), customer couriers directly | RAM replaced inside (laptop serial unchanged), or whole laptop replaced (new serial, warranty carried over) |
+| 2 Sagar | Samsung SSD | Ended | Shop, after estimate and payment | Data recovered, repaired or replaced; payment, cost and margin on the ticket |
+| 3 Ravi | Assembled PC | Shop warranty | Shop; HDD to the HDD vendor, SMPS to the SMPS vendor | Parts replaced or repaired, new part serials inside the PC, job done when all parts are back |
+| 3 Ravi | LG monitor | Manufacturer | Nearest LG centre (Mumbai) | As story 1 |
+
 ## The shop's own flow: the customer couriers the item and sends the docket number
 
 This is the main flow. The four routes below are what the shop can choose after the item arrives.

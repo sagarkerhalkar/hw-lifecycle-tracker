@@ -1,0 +1,16 @@
+{% macro service_table(service, service_sum, staff=True, title="Service history") %}
+<div class="panel"><h2>{{ title }} <span class="muted" style="font-size:13px">{{ service_sum.jobs }} job(s) · {{ service_sum.under_warranty }} under warranty · {{ service_sum.replacements }} replacement(s){% if staff %} · charged {{ service_sum.charged|money }} · our cost {{ service_sum.our_cost|money }}{% endif %}</span></h2>
+  <div class="table-wrap"><table>
+    <tr><th>When</th><th>Item</th><th>Problem</th><th>What was done</th><th>By</th><th>Warranty</th>{% if staff %}<th style="text-align:right">Charged</th><th style="text-align:right">Our cost</th>{% else %}<th style="text-align:right">Paid by you</th>{% endif %}</tr>
+    {% for x in service %}<tr>
+      <td>{{ x.reported }}{% if x.finished %}<br><span class="muted" style="font-size:12px">done {{ x.finished }} ({{ x.days }} d)</span>{% else %}<br><span class="badge b-warn">{{ x.status }}</span>{% endif %}
+        {% if staff %}<br><a href="{{ url_for('ui.ticket', tid=x.t.id) }}">{{ x.t.number }}</a>{% else %}<br>{{ x.t.number }}{% endif %}</td>
+      <td>{{ x.serial }}{% if x.is_part %}<br><span class="muted">{{ (x.part_type or 'part')|upper }} inside</span>{% endif %}</td>
+      <td>{{ x.problem }}</td>
+      <td>{% for d in x.done %}{{ d }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      <td>{{ x.by }}</td>
+      <td><span class="badge {{ 'b-good' if x.under_warranty else 'b-bad' }}">{{ x.cover }}</span></td>
+      <td style="text-align:right">{{ x.charged|money if x.charged else '-' }}</td>{% if staff %}<td style="text-align:right">{{ x.our_cost|money if x.our_cost else '-' }}</td>{% endif %}</tr>
+    {% else %}<tr><td colspan="8" class="muted">No repairs or replacements yet.</td></tr>{% endfor %}
+  </table></div></div>
+{% endmacro %}

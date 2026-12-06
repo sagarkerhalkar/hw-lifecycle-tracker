@@ -308,3 +308,112 @@ def ticket_costs(tid):
     except ValueError as exc:
         return _fail(exc, "ui.ticket", tid=tid)
     return _done(msg, "ui.ticket", tid=tid)
+
+
+# ---------- courier follow-up desk ----------
+
+@bp.get("/couriers")
+@login_required
+def courier_desk():
+    from ..services import courier_desk as CD
+    from ..services import shipping as S
+
+    rows = CD.open_parcels()
+    return render_template("couriers.html", rows=rows, delivered=CD.recent_deliveries(), statuses=S.STATUSES,
+                           legs=CD.LEGS, counts={k: sum(1 for r in rows if r["flag"] == k) for k in ("bad", "warn", "ok")},
+                           courier_name=S.courier_name, today=today().isoformat())
+
+
+@bp.post("/couriers/<int:sid>")
+@login_required
+def courier_action(sid):
+    from ..services import courier_desk as CD
+    from ..services import shipping as S
+
+    f, user = request.form, session["user"]
+    try:
+        if f.get("action") == "refresh":
+            S.refresh(sid)
+            msg = "Tracking refreshed"
+        elif f.get("action") == "status":
+            if f.get("status") not in S.STATUSES:
+                raise ValueError("Choose a status")
+            S.record_event(sid, f["status"], f.get("note") or f"Updated by {user}", source="manual")
+            msg = f"Marked {S.STATUSES[f['status']]}"
+        else:
+            CD.add_followup(sid, f.get("note"), user, f.get("expected_date") or None)
+            msg = "Follow-up saved"
+    except ValueError as exc:
+        return _fail(exc, "ui.courier_desk")
+    return _done(msg, "ui.courier_desk")
+
+
+# ---------- billing / stock software sync ----------
+
+@bp.route("/sync", methods=["GET", "POST"])
+@login_required
+def billing_sync_page():
+    from ..services import billing_sync as BS
+
+    result = None
+    if request.method == "POST":
+        f = request.files.get("file")
+        kind = request.form.get("kind") if request.form.get("kind") in ("sales", "purchases") else "sales"
+        if not f or not f.filename:
+            flash("Choose the Excel or CSV export from your billing software")
+            return redirect(url_for("ui.billing_sync_page"))
+        try:
+            created, skipped, errors = BS.import_file(kind, f.filename, f.read(), "upload", session["user"])
+            commit()
+            result = {"kind": kind, "created": created, "skipped": skipped, "errors": errors}
+        except ValueError as exc:
+            get_db_rollback()
+            flash(str(exc))
+            return redirect(url_for("ui.billing_sync_page"))
+    return render_template("sync.html", result=result, folder=str(BS.sync_dir()), tips=BS.SOFTWARE_TIPS,
+                           log=BS.recent(), aliases=BS.ALIASES)
+
+
+# ---------- renewals (warranty / AMC ending: sell AMC) ----------
+
+@bp.route("/renewals", methods=["GET", "POST"])
+@login_required
+def renewals():
+    from ..services import renewals as RN
+
+    if request.method == "POST":
+        try:
+            RN.offer_now(int(request.form["asset_id"]))
+        except ValueError as exc:
+            return _fail(exc, "ui.renewals")
+        return _done("Offer sent to the customer", "ui.renewals", days=request.args.get("days", 90))
+    days = int(request.args.get("days", 90))
+    rows = RN.ending(days)
+    return render_template("renewals.html", rows=rows, days=days, months=RN.by_month(12),
+                           total=sum(x["value"] or 0 for x in rows if x["left"] >= 0))
+
+
+# ---------- analytics (charts) and the all-in-one Excel download ----------
+
+@bp.get("/analytics")
+@login_required
+def analytics():
+    from ..services import analytics as AN
+
+    return render_template("analytics.html", d=AN.build(12))
+
+
+@bp.get("/reports/export.xlsx")
+@login_required
+def reports_xlsx():
+    from ..services import reports as R
+
+    start = request.args.get("start") or "2000-01-01"
+    end = request.args.get("end") or today().isoformat()
+    try:
+        data = R.workbook(start, end)
+    except ImportError:
+        flash("Excel export needs the openpyxl package (pip install openpyxl) - CSV downloads work without it")
+        return redirect(url_for("ui.reports"))
+    return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=hwtrack-reports-{start}-to-{end}.xlsx"})

@@ -88,9 +88,17 @@ def run_all():
         summary["emails_read"] = poll_email()
     except Exception as exc:  # mailbox down should not stop other checks
         summary["emails_read"] = f"error: {exc}"
-    from . import backup, payments, stock_alerts
+    from . import backup, billing_sync, payments, stock_alerts
+
+    try:
+        summary["billing_files_imported"] = billing_sync.scan_folder()
+    except Exception as exc:  # a locked file must not stop the other checks
+        summary["billing_files_imported"] = f"error: {exc}"
 
     summary["low_stock_alerts"] = stock_alerts.check()
+    from . import courier_desk
+
+    summary["docket_reminders"] = courier_desk.docket_reminders()
     summary["payment_reminders"] = payments.reminders()
     try:
         summary["backup"] = backup.auto_backup()

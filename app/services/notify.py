@@ -17,7 +17,9 @@ class _Safe(dict):
 
 
 CUSTOMER_TEMPLATES = {
-    "payment_received": "Thank you - {amount} received by {method} for invoice {invoice}. Balance due: {balance}.",
+    "payment_received": "Thank you - {amount} received by {method} for invoice {invoice}. Balance due: {balance}.{next}",
+    "pay_request": "Ticket {ticket}: estimate approved, thank you. Please pay {amount} here: {pay_url} "
+                   "- we start as soon as the payment arrives.",
     "payment_reminder": "Friendly reminder: {amount} is due on invoice {invoice} dated {date}. "
                         "View and pay here: {portal_url}",
     "portal_link": "Your {company} service page - devices, warranty, tickets, invoices and payments, "
@@ -27,10 +29,13 @@ CUSTOMER_TEMPLATES = {
     "ticket_created": "Ticket {ticket} created for {asset}. Issue: {subject}. Warranty: {warranty}. "
                       "Send STATUS {ticket} for an update any time.",
     "pickup_scheduled": "Pickup booked for ticket {ticket}. Courier: {courier}, AWB {awb}. Track live: {track_url}",
-    "shipment_update": "Ticket {ticket}: your {direction} shipment (AWB {awb}) is now {status_label}. {detail}",
+    "shipment_update": "Ticket {ticket}: your {direction} shipment (AWB {awb}) is now {status_label}. {detail} "
+                       "Track: {track_url}",
     "shipment_delayed": "Ticket {ticket}: shipment AWB {awb} is taking longer than expected. "
                         "We are following up with {courier} and will update you.",
     "received": "We have received your {asset} for ticket {ticket}. Diagnosis will start now.",
+    "docket_reminder": "Ticket {ticket}: have you sent your {asset} yet? Once it is couriered, send the docket "
+                       "number here: DOCKET 1234567890 {ticket}. If you need us to arrange a pickup, just reply here.",
     "arrived_at_oem": "Ticket {ticket}: your {asset} has been delivered to {vendor}. We are following up with them "
                       "and will update you here.",
     "diagnosed": "Ticket {ticket}: diagnosis done - {note}. Cover: {coverage}.",
@@ -67,6 +72,7 @@ CUSTOMER_TEMPLATES = {
 }
 
 TEAM_TEMPLATES = {
+    "docket_missing": "{ticket} ({customer}): no docket number {days} days after the complaint - call the customer.",
     "customer_docket": "{ticket} ({customer}): customer sent {asset} to {to} by {courier}, docket {awb}. Tracking it.",
     "arrived_at_shop": "{ticket} ({customer}): {asset} delivered at our shop (docket {awb}). Engineer: {engineer}.",
     "arrived_at_oem": "{ticket} ({customer}): {asset} delivered at {vendor} (docket {awb}). Follow up with them.",
@@ -246,7 +252,7 @@ def staff_event(event, ctx=None, ticket_id=None, dedupe_key=None):
     t = db.one("SELECT assigned_to FROM tickets WHERE id = ?", (ticket_id,)) if ticket_id else None
     engineer = t["assigned_to"] if t and t["assigned_to"] else None
     ctx.setdefault("engineer", engineer or "not assigned yet")
-    team_event(event, ctx, ticket_id, dedupe_key)
+    team_id = team_event(event, ctx, ticket_id, dedupe_key)
     body = render(TEAM_TEMPLATES, event, ctx)
     people = db.all_("SELECT * FROM users WHERE active = 1 AND (role = 'owner' OR username = ?)", (engineer or "",))
     sent = 0
@@ -257,4 +263,4 @@ def staff_event(event, ctx=None, ticket_id=None, dedupe_key=None):
         elif u["email"]:
             sent += bool(_record_and_send(event, "email", u["email"], body, "staff", None, ticket_id, key,
                                           subject=body[:80]))
-    return sent
+    return team_id or sent

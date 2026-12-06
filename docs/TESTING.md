@@ -46,21 +46,21 @@ python run.py --seed --open
 | Login | Password | Role | What they see |
 | --- | --- | --- | --- |
 | admin | admin | Owner | Everything |
-| ravi | demo1234 | Service | Tickets, repairs, vendor RMAs, time, photos |
+| amit | password in MY-LOGINS.txt (demo: demo1234) | Service | Tickets, repairs, vendor RMAs, time, photos |
 | meena | demo1234 | Sales | Customers, invoices, payments, stock |
 
 To start again from a clean demo, stop the app (Ctrl+C), delete the `instance` folder, and run the command again.
 
 Optional extras read serial numbers from photos (OCR and QR codes): `pip install -r requirements-optional.txt`, and on Windows also install Tesseract, linked from [INSTALLATION.md](INSTALLATION.md).
 
-### Run the automated tests (the same 116 tests GitHub runs on every change)
+### Run the automated tests (the same 140 tests GitHub runs on every change)
 
 ```
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-You should see `116 passed`.
+You should see `140 passed`.
 
 ---
 
@@ -78,7 +78,7 @@ Do these in order and tick each one. "Expected" is what you should see; if you s
 | 6 | Open ticket **TKT-00001** → *Received and inspected*: tick Charger and Bag, add condition, **Save**, then **Print job sheet** | Printable job sheet with accessories, condition and terms |
 | 7 | Same ticket → **Customer signs: item received**, sign with the mouse, save | Signature shows on the ticket and on the job sheet |
 | 8 | **Upload** a photo of a laptop lid | Thumbnail on the ticket and on the job sheet |
-| 9 | **Assigned to** ravi, due tomorrow; **Start timer**, wait a minute, **Stop timer** | Time on the job; ravi sees it under **My jobs**; **Workshop board** shows it |
+| 9 | **Assigned to** amit, due tomorrow; **Start timer**, wait a minute, **Stop timer** | Time on the job; amit sees it under **My jobs**; **Workshop board** shows it |
 | 10 | **Move to next step** → Diagnosed → Waiting for approval with a quote of 2500 | Customer gets the estimate; the portal shows Approve / Decline |
 | 11 | Ticket → **Send to vendor (RMA)**, route 3 (via our shop), vendor Redington | RMA page with **Customer side / Vendor side**, both warranties compared |
 | 12 | RMA page: enter a vendor RMA number, add AWB `D11223344` | Stages move to Approved, then Dispatched; the customer is told it is "with our service partner" |
@@ -107,45 +107,51 @@ Each party has its own way in. To play each one, use a different browser window:
 | Party | How they use it | How you test it |
 | --- | --- | --- |
 | **Shop owner (you, the dealer)** | Logs in as owner | Normal window, login `admin` |
-| **Shop service engineer** | Logs in with the *service* role | Private window, login `ravi` (password in MY-LOGINS.txt) |
+| **Shop service engineer** | Logs in with the *service* role | Private window, login `amit` (password in MY-LOGINS.txt) |
 | **Shop sales / counter** | Logs in with the *sales* role | Another browser (Edge / Chrome), login `meena` |
 | **Customer (client)** | No login: WhatsApp, and their private portal link | **Inbox → bot simulator** for WhatsApp; **Customers → Sharma Clinic → Show link** and open it on your phone |
 | **Vendor / distributor / OEM service centre** | No login: their private RMA page | **Vendors → Dell Service → Show**, open the link in a private window (or **Send** to email it to them) |
 
-### Your story, played by all parties (20 minutes)
+### Your three stories, played by all parties (30 minutes)
 
-Use the bot simulator (**Inbox**) as the customer's WhatsApp, from number **919822001122** (Sharma Clinic). First give
-ravi a WhatsApp number or email in **Staff logins**, and yourself an email, so you can see who gets the alerts.
+**See every step with pictures first: [stories/STORIES.md](stories/STORIES.md)** (21 real screenshots, made by
+`tools/story_screenshots.py`). Then do it yourself with the demo data. Use **Inbox → bot simulator** as the
+customer's WhatsApp. Give *amit* (the demo engineer) a WhatsApp number or an email in **Staff logins**, and give
+yourself an email, so you can see who receives each alert.
 
-**A. Assembled CPU or any item → shop**
+**Story 1 - Sagar's Dell laptop, under Dell warranty → nearest Dell service centre** (from `919890011223`)
 
-1. **Customer**: `ASM24001 PC not starting` (the demo assembled CPU). The reply has the ticket number, the warranty
-   status, where to courier it and "send DOCKET". No OEM option: we assembled it.
-2. **Owner**: open the ticket → *Assigned to* ravi.
-3. **Customer**: `DOCKET 1234567890123 TKT-000xx` (the ticket number from step 1 - needed because the demo customer
-   has more than one open ticket) → "We are tracking docket ...". The ticket shows *In transit*; ravi and you
-   get an alert.
-4. **Owner**: Shipments → that docket → *Delivered* (the courier check does this by itself in real use) → the
-   ticket becomes *Received*. The customer gets "received at our shop"; ravi and you get "delivered at our shop".
-5. **Engineer (ravi)**: Diagnosed → **Repaired** (same serial) *or* **Replaced** (new serial + warranty rule).
-   The customer gets the result with the warranty status.
-6. **Not covered?** Diagnosed → Waiting for approval with an estimate → the customer replies `APPROVE TKT-...` →
-   service invoice → payment. Add your costs in **Warranty & costing**.
-7. **Engineer**: Shipments → book the return courier with its docket → mark it *Delivered* → the customer is asked to
-   confirm; ravi and you get "delivered back to the customer".
+1. `DLINSP3530S1 laptop not booting` → the reply gives the ticket, *manufacturer warranty until ...* and the
+   **nearest Dell centre (Pune)**, found from Sagar's PIN code.
+2. Assign the ticket to amit. Then send `DOCKET 7788990011 OEM TKT-000xx` → the vendor RMA opens by itself and
+   the courier is tracked.
+3. **Courier follow-up**: the parcel is listed under *Customer → Dell Service Centre Pune*. Set it to *In transit*
+   and then *Delivered*. Sagar gets live updates; amit and you get "delivered to the OEM".
+4. **Vendors → Dell Service Centre Pune → Show** opens Dell's own page in a private window. Choose *Repaired by
+   replacing a part* → RAM, then *Shipped back* with a docket.
+5. Mark that docket *Delivered* → the ticket is *Delivered*. The laptop keeps its serial, the new RAM is recorded
+   inside it, and Sagar, amit and you are told. The asset page shows the **service history**.
 
-**B. Brand laptop → directly to the OEM**
+**Story 2 - Sagar's Samsung SSD, warranty over → paid repair at the shop**
 
-1. **Customer**: `5CG4401HPX screen flickering` (a brand laptop). The reply also offers "send it directly to the
-   brand's service centre".
-2. **Customer**: `DOCKET 7788990011 OEM TKT-000yy` → a vendor RMA is opened by itself (route 4) and tracked.
-3. **Owner**: mark the docket *Delivered* → the RMA shows *Received by vendor*; the customer gets "delivered to HP";
-   ravi and you get an alert.
-4. **OEM** (Vendors → their row → *Show* → open in a private window): *Under repair* → *Replaced* with the new
-   serial and the warranty, or *Repaired*, plus their charge if not covered → *Shipped back* with a docket.
-5. **Owner**: mark that docket *Delivered* → the ticket is *Delivered*, the laptop has its new serial and warranty,
-   and the customer, ravi and you are told.
-6. **Owner**: **Reports** → Repair costing shows cost, income and margin.
+1. `S6PNNS0T1TB001 SSD not detected` → *not covered*, with "we will send an estimate and a payment link".
+2. On the ticket: *Waiting for approval* with an estimate (for example 2950) → Sagar sends `APPROVE TKT-000yy` →
+   the invoice and the **payment link** go out by themselves.
+3. Pay: record the payment on the invoice (or, with Razorpay connected, it is recorded by itself) → Sagar is told
+   "payment received - now courier it to ... and send DOCKET".
+4. `DOCKET 3344556677 TKT-000yy` → delivered → diagnosed → repaired → return docket → delivered. The ticket's
+   **Warranty & costing** panel shows the cost, the amount paid and the margin.
+
+**Story 3 - Ravi's assembled PC (shop warranty) and LG monitor (OEM)** (from `919867055443`)
+
+1. `ASMRAVI0001 PC restarting, hard disk noise` → *shop warranty until ...*, so courier it to the shop.
+2. `DOCKET 2233445566 TKT-000zz` → delivered → Diagnosed.
+3. **Send to vendor (RMA)**: pick the **HDD** → the vendor switches to *Rashi Peripherals - HDD RMA*. Pick the
+   **SMPS** → *Supertron - SMPS service*. Raise both RMAs. The SSD and motherboard are repaired at the shop.
+4. Each vendor updates its own page (HDD replaced with a new serial, SMPS repaired) and ships it back. The PC
+   becomes *Repaired* only when the **last** part is back.
+5. Return docket → delivered. The PC's page lists the new HDD serial and the full history.
+6. `LG24MP400R01 monitor no display` → the reply gives the **nearest LG centre (Mumbai)**.
 
 **Passwords are your choice.** Staff: **Staff logins → Set** (or `run.py --set-password`). Customers and vendors
 use a private link; for extra safety you can also give them an **access password** that you choose: on the customer

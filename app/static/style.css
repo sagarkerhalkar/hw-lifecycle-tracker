@@ -89,3 +89,10 @@ nav.side .ver { color: #64748b; font-size: 11px; margin: 14px 10px 0; }
   .public .grid { grid-template-columns: 1fr; }
   .public .stat .n { font-size: 22px; }
 }
+
+/* charts (SVG, see templates/_charts.html) */
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart .grid { stroke: #e5e7eb; stroke-width: 1; }
+svg.chart .axis { fill: #6b7280; font-size: 11px; font-family: inherit; }
+svg.chart rect:hover, svg.chart circle:hover { opacity: .8; }
+.kpi-up { color: #15803d; } .kpi-down { color: #b91c1c; }

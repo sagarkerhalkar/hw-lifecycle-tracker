@@ -370,6 +370,20 @@ feedback. Testing and pilot plan: [TESTING.md](TESTING.md).
 
 Next, in order: purchase orders, live Tally connector, multi-branch, languages, payment-gateway webhooks.
 
+## 19. The owner's three stories, courier follow-up, billing sync, analytics (v1.4)
+
+- Routing by cover: manufacturer warranty → nearest brand service centre (service-centre directory with brands,
+  city, PIN); shop warranty / AMC → shop; not covered → estimate, payment link (UPI / Razorpay), then shop.
+- OEM can replace a part inside a unit (unit keeps its serial) or the whole unit; parts of an assembled PC go to
+  each part's own vendor; the job completes when the last part is back.
+- Courier follow-up desk; live updates on every customer leg; docket reminders; engineer + owner alerts.
+- Billing-software sync (Tally, Busy, Marg, Vyapar, Zoho, QuickBooks, Excel) by upload or sync folder.
+- Analytics charts, renewals pipeline, one-file Excel export; service history per asset.
+- Cross-browser tests (Chromium, Firefox, WebKit × phone, tablet, laptop) and story screenshots in CI.
+
+Next: purchase orders to distributors, live Tally connector (XML over HTTP), multi-branch, languages (Hindi,
+Marathi, Arabic), WhatsApp template approval kit, native courier APIs (Delhivery, Blue Dart, DTDC, India Post).
+
 ## What is built today
 
 See the [README](../README.md) for the feature list and screenshots. Working: manual + imported invoicing with

@@ -196,6 +196,31 @@ A build plan document (now [PLAN.md](PLAN.md)) with:
   phone test, and a 4-week pilot plan with customers, including what to measure and when it is ready to sell.
 - 116 automated tests; CI end-to-end now also covers backups and the new screens.
 
+## 8. The three stories, courier follow-up, billing sync, analytics (v1.4.0)
+
+**Requests** (verbatim; clear English in [REQUIREMENTS.md](REQUIREMENTS.md) section 8)
+
+> Now it's a 50% correct. What I am saying that the story of mine is, suppose I'm completely telling you two
+> stories, one for the OEM warranty ... [the full message: Sagar's Dell laptop to the nearest OEM centre with courier
+> follow-up both ways; Sagar's SSD out of warranty, paid repair with a payment gateway; Ravi's assembled CPU covered
+> by the shop with HDD / SMPS vendors and an OEM monitor; warranty and AMC for all assets with renewal
+> notifications; downloadable and graphical reports; optimised for every device, browser and OS with CI/CD tests;
+> the app, the steps to check with pictures, the plan and the map, updated on GitHub; full power to add more]
+
+> adding on this app must doen proper flowup for couriar this is main part , and it assest repair or replace tha
+> mantanens wha and whedone with assets under warrenty, note shaop can add stock by there belling, or excel that done
+> just upload the bill or scn the va code .mantain the sr no list same way when sell to the coustomer that update to
+> coustomer and our systeam can take the data from shop bellin software whatever they have same if the have stock
+> thik take tha data from there whateaver the software shop have update the git hub give the flow digram with plan
+
+**What was built**
+
+- The three stories exactly: routing by cover (nearest OEM centre / shop / pay first), OEM part replacement inside a
+  unit, part-by-part vendors for assembled PCs, payment gateway, every courier leg followed.
+- Courier follow-up desk, docket reminders, live customer updates, engineer and owner alerts.
+- Service history per asset; billing-software sync (upload or folder); analytics charts; renewals; Excel export.
+- Browser tests in Chromium, Firefox and WebKit at three screen sizes; the stories photographed in 21 steps.
+
 ## Open items for the owner
 
 - Which accounting software and version; are serials entered on invoices today?

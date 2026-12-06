@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_charts.html" import bars, lines, hbars, share with context %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<h1>Analytics</h1>
+<p class="sub">Last 12 months. Hover or tap any bar or point for its value. <a href="{{ url_for('ui.reports_xlsx') }}">Download everything as Excel</a> · <a href="{{ url_for('ui.reports') }}">Reports with dates</a> · <a href="javascript:window.print()">Print / PDF</a></p>
+{% macro delta(pair) %}{% set now, prev = pair %}{% if prev %}{% set pct = ((now - prev) / prev * 100)|round|int %}<span class="{{ 'kpi-up' if pct >= 0 else 'kpi-down' }}">{{ '+' if pct >= 0 }}{{ pct }}% vs last month</span>{% endif %}{% endmacro %}
+<div class="grid g3">
+  <div class="panel stat"><div class="n">{{ d.kpi.sales[0]|money }}</div><div class="l">Sales this month {{ delta(d.kpi.sales) }}</div></div>
+  <div class="panel stat"><div class="n">{{ d.kpi.service[0]|money }}</div><div class="l">Service + AMC this month {{ delta(d.kpi.service) }}</div></div>
+  <div class="panel stat"><div class="n">{{ d.kpi.collected[0]|money }}</div><div class="l">Collected this month {{ delta(d.kpi.collected) }}</div></div>
+  <div class="panel stat"><div class="n">{{ d.kpi.open_tickets }}</div><div class="l">Open tickets</div></div>
+  <div class="panel stat"><div class="n">{{ d.kpi.assets }}</div><div class="l">Customer assets tracked</div></div>
+  <div class="panel stat"><div class="n">{{ d.kpi.covered }} <span style="font-size:14px" class="muted">({{ (100 * d.kpi.covered / (d.kpi.assets or 1))|round|int }}%)</span></div><div class="l">Under warranty / AMC today</div></div>
+</div>
+<div class="grid g2">
+  <div class="panel"><h2>Sales and service income</h2>{{ lines(d.labels, [('Sales', d.sales, '#2563eb'), ('Service + AMC', d.service, '#16a34a'), ('Collected', d.collected, '#f59e0b')], money_fmt=True) }}</div>
+  <div class="panel"><h2>Tickets opened and closed</h2>{{ lines(d.labels, [('Opened', d.opened, '#dc2626'), ('Closed', d.closed, '#16a34a')]) }}</div>
+  <div class="panel"><h2>Average turnaround (days)</h2>{{ bars(d.labels, d.tat, color='#7c3aed', unit=' days') }}</div>
+  <div class="panel"><h2>Warranty / AMC ending - your AMC sales pipeline</h2>{{ bars(d.renew_labels, d.renew_count, color='#0891b2', unit=' assets') }}
+    <p class="muted">Possible AMC / extended-warranty value: <b>{{ d.renew_value|sum|money }}</b> · <a href="{{ url_for('ui.renewals') }}">open the renewals list</a></p></div>
+  <div class="panel"><h2>What covered the repairs</h2>{{ share(d.cover_mix) }}<h2 style="margin-top:12px">Where complaints came from</h2>{{ share(d.channel_mix) }}</div>
+  <div class="panel"><h2>Money to collect, by age</h2>{{ hbars(d.dues, money_fmt=True, color='#dc2626') }}</div>
+  <div class="panel"><h2>Most repaired models</h2>{{ hbars(d.faulty, color='#f59e0b') }}</div>
+  <div class="panel"><h2>Vendor / OEM turnaround (days)</h2>{{ hbars(d.vendor_tat, color='#7c3aed', unit=' d') }}</div>
+  <div class="panel"><h2>Parcels on the move</h2>{{ hbars(d.parcels, color='#0891b2') }}<p class="muted"><a href="{{ url_for('ui.courier_desk') }}">Courier follow-up</a></p></div>
+  <div class="panel"><h2>Engineer hours</h2>{{ hbars(d.tech_hours, color='#16a34a', unit=' h') }}</div>
+</div>
+{% endblock %}

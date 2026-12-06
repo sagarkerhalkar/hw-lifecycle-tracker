@@ -29,6 +29,8 @@
       <td>{{ d.end or '-' }}</td></tr>
     {% else %}<tr><td colspan="4" class="muted">No devices on record yet.</td></tr>{% endfor %}</table></div></div>
 
+  {% from "_service.html" import service_table with context %}
+  {% for d in devices if d.service %}{{ service_table(d.service, d.service_sum, staff=False, title='Service history - ' ~ (d.p.brand if d.p else '') ~ ' ' ~ (d.p.model if d.p else '') ~ ' ' ~ d.a.serial) }}{% endfor %}
   <div class="grid g2">
     <div class="panel"><h2>Report a problem</h2>
       <form method="post" enctype="multipart/form-data"><input type="hidden" name="action" value="issue">

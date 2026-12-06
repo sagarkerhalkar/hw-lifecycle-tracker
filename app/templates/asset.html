@@ -9,7 +9,7 @@
   · <a href="{{ url_for('ui.ticket_new', serial=a.serial) }}">Open ticket</a> · <a href="{{ url_for('ui.labels', ids=a.id) }}">Print label</a></p>
 <div class="grid g2">
   <div>
-    <div class="panel"><h2>Warranty &amp; cover</h2>
+    <div class="panel"><h2>Warranty &amp; cover</h2><p>Today: <b>{{ warranty_now }}</b></p>
       <table><tr><th>Type</th><th>From</th><th>To</th><th>Source</th></tr>
       {% for w in warranties %}<tr><td>{{ w.type.upper() }}</td><td>{{ w.start_date }}</td><td>{{ w.end_date }}</td><td class="muted">{{ w.source }} {{ w.notes or '' }}</td></tr>
       {% else %}<tr><td colspan="4" class="muted">No warranty recorded.</td></tr>{% endfor %}</table></div>
@@ -23,6 +23,7 @@
   </div>
   <div>
   {% if not parent and a.kind != 'lot' %}
+  {% from "_service.html" import service_table with context %}{{ service_table(service, service_sum) }}
   <div class="panel"><h2>Parts inside this device</h2>
     <ul class="tree">{% for c in parts %}
       <li class="{{ 'old' if c.status in ('replaced','removed','with_supplier','scrapped') }}"><b>{{ (c.part_type or c.kind).upper() }}</b>

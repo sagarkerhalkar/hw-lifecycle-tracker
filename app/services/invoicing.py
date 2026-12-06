@@ -134,6 +134,11 @@ def _create_line_assets(ln, product_id, customer_id, inv_id, d, qty, serials, de
                              parent_asset_id=parent["id"] if parent else None, serial_source=source,
                              warranty_months=months)
         created.append(aid)
+    by = (ln.get("warranty_by") or product["warranty_by"] or "oem").lower()
+    if by in ("shop", "dealer") and created:  # e.g. an assembled PC: we give the warranty, not a manufacturer
+        marks = ",".join("?" * len(created))
+        run(f"UPDATE warranties SET type = 'dealer', notes = 'Shop warranty' WHERE type = 'oem' AND asset_id IN ({marks})",
+            created)
     if created and len(created) == 1 and ln.get("components"):
         for comp in parse_components(ln["components"]):
             A.add_component(created[0], comp["part_type"], comp["brand"], comp["model"], comp["serial"],

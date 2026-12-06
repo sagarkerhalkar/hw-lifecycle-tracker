@@ -142,7 +142,8 @@ def customers():
     if request.method == "POST":
         f = request.form
         cid = A.create_customer(f["name"], f.get("phone"), f.get("email"), f.get("gstin"), f.get("address"),
-                                f.get("preferred_channel", "whatsapp"), f.get("sla_tier", "standard"))
+                                f.get("preferred_channel", "whatsapp"), f.get("sla_tier", "standard"),
+                                city=f.get("city"), pincode=f.get("pincode"))
         return _done("Customer added", "ui.customer", cid=cid)
     rows = all_("SELECT c.*, (SELECT count(*) FROM assets a WHERE a.customer_id = c.id AND a.status != 'replaced') assets,"
                 " (SELECT count(*) FROM tickets t WHERE t.customer_id = c.id) tickets FROM customers c ORDER BY c.name")
@@ -201,7 +202,10 @@ def assets_list():
 def asset(aid):
     a = one("SELECT a.*, p.brand, p.model, p.category, c.name customer FROM assets a LEFT JOIN products p ON"
             " p.id = a.product_id LEFT JOIN customers c ON c.id = a.customer_id WHERE a.id = ?", (aid,))
+    from ..services import service_history as SH
+
     return render_template("asset.html", a=a, coverage=A.coverage_on(aid), warranties=A.warranties_for(aid),
+                           service=SH.history(aid), service_sum=SH.summary(aid), warranty_now=A.warranty_text(aid),
                            parts=A.components(aid, include_history=True), part_history=A.part_history(aid),
                            part_types=A.PART_TYPES,
                            parent=A.get_asset(a["parent_asset_id"]) if a["parent_asset_id"] else None,
@@ -244,6 +248,8 @@ def invoice_new():
                               warranty_months=f.get(f"warranty_{i}") or 12)
                 else:
                     continue
+                if f.get(f"warrantyby_{i}"):
+                    ln["warranty_by"] = f[f"warrantyby_{i}"]
             elif kind == "plan":
                 ln["plan_id"] = int(f[f"plan_{i}"])
             lines.append(ln)
@@ -466,9 +472,16 @@ def ticket(tid):
     from ..services import vendor_rma as V
 
     rma_items = ([device] + list(parts)) if device else ([a] if a else [])
-    default_vendor = V.vendor_by_name(a["supplier"]) if a and a["supplier"] else None
+    default_vendor = V.vendor_for_part(a["part_type"], a["supplier"]) if a else None
+    if a and not a["parent_asset_id"] and A.coverage_on(a["id"]) in ("oem", "extended") and not a["part_type"]:
+        p_ = A.get_product(a["product_id"]) if a["product_id"] else None
+        default_vendor = V.nearest_centre(p_["brand"], customer) if p_ else default_vendor  # brand item: its centre
+    suggest = {}
+    for item in rma_items:  # each item's own vendor: HDD -> HDD vendor, SMPS -> SMPS vendor, brand device -> centre
+        sv = V.vendor_for_part(item["part_type"], item["supplier"]) if item["part_type"] else default_vendor
+        suggest[item["id"]] = sv["id"] if sv else ""
     return render_template("ticket.html", device=device, parts=parts, part_types=A.PART_TYPES, t=t, a=a, c=customer,
-                           rmas=V.for_ticket(tid), rma_items=rma_items,
+                           rmas=V.for_ticket(tid), rma_items=rma_items, vendor_suggest=suggest,
                            vendors=all_("SELECT * FROM vendors ORDER BY name"), default_vendor=default_vendor,
                            next_statuses=T.TRANSITIONS.get(t["status"], []), timeline=T.timeline(tid),
                            shipments=shipments, couriers=S.COURIERS,
@@ -808,7 +821,8 @@ def vendors():
         f = request.form
         V.save_vendor(f["name"], f.get("kind", "distributor"), f.get("email") or None, f.get("phone") or None,
                       f.get("rma_portal") or None, f.get("sla_days") or 10, f.get("address") or None,
-                      f.get("notes") or None, int(f["id"]) if f.get("id") else None)
+                      f.get("notes") or None, int(f["id"]) if f.get("id") else None, f.get("city"), f.get("pincode"),
+                      f.get("brands"), f.get("part_types"))
         return _done("Vendor saved", "ui.vendors")
     suppliers = all_("SELECT DISTINCT supplier FROM assets WHERE supplier IS NOT NULL AND supplier NOT IN"
                      " (SELECT name FROM vendors)")
@@ -892,6 +906,12 @@ def rma(rid):
 
                     costing.add_cost(r["ticket_id"], "oem", f["charge"], f"{r['number']} vendor charge", user)
                 msg = f"Vendor side: {V.STATUS_LABELS[f['status']]}"
+            elif action == "part_replaced":
+                msg = V.part_replaced(rid, f.get("part_type"), f.get("part_serial"), f.get("note") or None, user)
+                if f.get("charge") and r["ticket_id"]:
+                    from ..services import costing
+
+                    costing.add_cost(r["ticket_id"], "oem", f["charge"], f"{r['number']} vendor charge", user)
             elif action == "rma_no":
                 run("UPDATE vendor_rmas SET vendor_rma_no = ?, updated_at = ? WHERE id = ?", (f["vendor_rma_no"], now_s(), rid))
                 V.event(rid, None, f"Vendor RMA number: {f['vendor_rma_no']}", user)
@@ -934,6 +954,7 @@ def rma(rid):
         told=V.customer_view(r), next_statuses=V.TRANSITIONS.get(r["status"], []),
         shipments=all_("SELECT * FROM shipments WHERE vendor_rma_id = ? ORDER BY id", (rid,)),
         days=V.days_at_vendor(r), couriers=S.COURIERS, today=today().isoformat(), warranty_rules=A.REPLACEMENT_WARRANTY,
+        part_names=V.PART_NAMES,
         stock=A.in_stock(a["product_id"], 50))
 
 

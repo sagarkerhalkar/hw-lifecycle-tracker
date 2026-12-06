@@ -14,13 +14,17 @@
     <a href="{{ url_for('ui.inbox') }}" class="{{ 'active' if ep == 'ui.inbox' }}">Inbox (all channels)</a>
     <a href="{{ url_for('ui.tickets_list') }}" class="{{ 'active' if ep.startswith('ui.ticket') }}">Tickets</a>
     <a href="{{ url_for('ui.my_jobs') }}" class="{{ 'active' if ep == 'ui.my_jobs' }}">My jobs</a>
+    <a href="{{ url_for('ui.courier_desk') }}" class="{{ 'active' if ep == 'ui.courier_desk' }}">Courier follow-up</a>
     <a href="{{ url_for('ui.shipments') }}" class="{{ 'active' if ep == 'ui.shipments' }}">Shipments</a>
     <a href="{{ url_for('ui.rmas') }}" class="{{ 'active' if ep in ('ui.rmas', 'ui.rma') }}">Vendor RMAs</a>
     <a href="{{ url_for('ui.vendors') }}" class="{{ 'active' if ep == 'ui.vendors' }}">Vendors</a>
     <div class="sep"></div>
     <a href="{{ url_for('ui.invoices') }}" class="{{ 'active' if ep.startswith('ui.invoice') }}">Invoices</a>
+    <a href="{{ url_for('ui.billing_sync_page') }}" class="{{ 'active' if ep == 'ui.billing_sync_page' }}">Billing sync</a>
     <a href="{{ url_for('ui.outstanding') }}" class="{{ 'active' if ep == 'ui.outstanding' }}">Payments due</a>
+    <a href="{{ url_for('ui.analytics') }}" class="{{ 'active' if ep == 'ui.analytics' }}">Analytics</a>
     <a href="{{ url_for('ui.reports') }}" class="{{ 'active' if ep == 'ui.reports' }}">Reports</a>
+    <a href="{{ url_for('ui.renewals') }}" class="{{ 'active' if ep == 'ui.renewals' }}">Renewals (AMC)</a>
     <a href="{{ url_for('ui.assets_list') }}" class="{{ 'active' if ep.startswith('ui.asset') }}">Assets &amp; parts</a>
     <a href="{{ url_for('ui.stock') }}" class="{{ 'active' if ep == 'ui.stock' }}">Stock inward</a>
     <a href="{{ url_for('ui.products') }}" class="{{ 'active' if ep == 'ui.products' }}">Products</a>

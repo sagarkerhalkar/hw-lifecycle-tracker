@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_charts.html" import bars with context %}
+{% block title %}Renewals - warranty & AMC ending{% endblock %}
+{% block content %}
+<h1>Renewals: warranty &amp; AMC ending</h1>
+<p class="sub">Sell AMC and extended warranty before cover runs out. Customers are reminded automatically; <b>Offer now</b> sends the offer at once. Their reply <code>RENEW &lt;serial&gt;</code> comes to the inbox.
+  Show: {% for n in [30, 90, 180, 365] %}<a href="?days={{ n }}" class="{{ 'badge' if n == days }}">{{ n }} days</a>{{ ' · ' if not loop.last }}{% endfor %}</p>
+<div class="grid g2">
+  <div class="panel stat"><div class="n">{{ rows|selectattr('left', 'ge', 0)|list|length }}</div><div class="l">Assets whose cover ends in the next {{ days }} days</div></div>
+  <div class="panel stat"><div class="n">{{ total|money }}</div><div class="l">Possible AMC / extended-warranty sales</div></div>
+</div>
+<div class="panel"><h2>Ending per month (next 12 months)</h2>{{ bars(months.keys()|map('truncate', 7, True, '')|list, months.values()|map(attribute=0)|list, color='#0891b2', unit=' assets') }}</div>
+<div class="panel"><div class="table-wrap"><table><tr><th>Customer</th><th>Asset</th><th>Cover</th><th>Ends</th><th>Offer</th><th>Reminded</th><th></th></tr>
+{% for x in rows %}<tr><td>{{ x.r.customer }}<br><span class="muted">{{ x.r.phone or '' }}</span></td>
+  <td><a href="{{ url_for('ui.asset', aid=x.r.id) }}">{{ x.r.brand }} {{ x.r.model }}</a><br><span class="muted">{{ x.r.serial }}</span></td>
+  <td>{{ x.cover }}</td>
+  <td><span class="badge {{ 'b-bad' if x.left < 0 else 'b-warn' if x.left <= 30 else '' }}">{{ x.end }}</span><br><span class="muted">{{ 'ended ' ~ (-x.left) ~ ' days ago' if x.left < 0 else 'in ' ~ x.left ~ ' days' }}</span></td>
+  <td>{{ x.plan.name if x.plan else '-' }}<br><span class="muted">{{ x.value|money if x.value else '' }}</span></td>
+  <td>{{ x.offers }}{% if x.last_offer %} <span class="muted">(last {{ x.last_offer[:10] }})</span>{% endif %}{% if x.replied %} <span class="badge b-good">replied RENEW</span>{% endif %}</td>
+  <td><form method="post"><input type="hidden" name="asset_id" value="{{ x.r.id }}"><button class="small">Offer now</button></form></td></tr>
+{% else %}<tr><td colspan="7" class="muted">Nothing ending in this period.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

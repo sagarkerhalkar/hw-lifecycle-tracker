@@ -41,7 +41,7 @@ if (-not (Test-Path ".env")) {
   $content += "", "# Password for the demo staff logins ravi and meena (only used by --seed)", "DEMO_PASSWORD=$demo"
   Set-Content -Path ".env" -Value $content -Encoding UTF8
   $info = @("HW Lifecycle Tracker - your logins (keep this file private)", "Address: $(if ($Domain) {"https://$Domain"} else {'http://localhost:5000'})",
-            "Owner login: admin / $pass", "Demo staff (after start.bat --seed): ravi / $demo  and  meena / $demo")
+            "Owner login: admin / $pass", "Demo staff (after start.bat --seed): amit / $demo  and  meena / $demo")
   Set-Content -Path "MY-LOGINS.txt" -Value $info -Encoding UTF8
   Write-Host ""
   Write-Host "Created .env. Your logins are saved in $Root\MY-LOGINS.txt" -ForegroundColor Green

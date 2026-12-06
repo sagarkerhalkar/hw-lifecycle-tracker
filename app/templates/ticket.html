@@ -109,7 +109,7 @@
         <span class="badge">{{ VRMA_LABELS[r.status] }}</span>{% if r.expected_back %} · back by {{ r.expected_back }}{% endif %}</p>{% endfor %}
       {% if rma_items %}
       <form method="post"><input type="hidden" name="action" value="rma">
-        <div class="row"><div><label>Item going to the vendor</label><select name="asset_id">{% for i in rma_items %}<option value="{{ i.id }}">{{ (i.part_type or 'device').upper() }} {{ i.serial }}</option>{% endfor %}</select></div>
+        <div class="row"><div><label>Item going to the vendor</label><select name="asset_id" onchange="var v = this.options[this.selectedIndex].dataset.vendor; if (v) this.form.vendor_id.value = v">{% for i in rma_items %}<option value="{{ i.id }}" data-vendor="{{ vendor_suggest.get(i.id, '') }}">{{ (i.part_type or 'device').upper() }} {{ i.serial }}</option>{% endfor %}</select></div>
           <div><label>Vendor</label><select name="vendor_id" required>{% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if default_vendor and default_vendor.id == v.id }}>{{ v.name }} ({{ v.sla_days }} d)</option>{% endfor %}</select>
             {% if not vendors %}<span class="muted"><a href="{{ url_for('ui.vendors') }}">Add a vendor first</a></span>{% endif %}</div>
           <div><label>Vendor's RMA no. (if already given)</label><input name="vendor_rma_no"></div></div>

@@ -47,32 +47,71 @@ def can_go_direct(asset):
     return bool(asset) and not asset["parent_asset_id"] and not A.components(asset["id"])
 
 
-def brand_vendor(asset):
-    """The brand's service centre for this item - found among the vendors, or added as a new vendor to fill in."""
+def _brand(asset):
     p = A.get_product(asset["product_id"]) if asset and asset["product_id"] else None
-    brand = (p["brand"] if p else "Brand").strip()
-    v = one("SELECT * FROM vendors WHERE kind = 'brand_service' AND lower(name) LIKE ? ORDER BY id",
-            (f"%{brand.lower()}%",))
+    return (p["brand"] if p else "Brand").strip()
+
+
+def brand_vendor(asset, customer=None):
+    """The brand's service centre nearest the customer - or a new vendor entry to fill in if none is listed."""
+    brand = _brand(asset)
+    v = V.nearest_centre(brand, customer)
     if v:
         return v
-    vid = V.save_vendor(f"{brand} Service Centre", "brand_service", sla_days=10,
+    vid = V.save_vendor(f"{brand} Service Centre", "brand_service", sla_days=10, brands=brand,
                         notes="Added automatically when a customer sent an item directly - please add contact details")
     return V.get_vendor(vid)
 
 
-def instructions(t):
-    """Text added to the ticket reply: where to send the item and how to send the docket number back."""
+def oem_cover(asset):
+    return bool(asset) and A.coverage_on(asset["id"]) in ("oem", "extended") and can_go_direct(asset)
+
+
+def shop_address():
     from ..branding import company_name
     from ..branding import get as brand
 
     addr = (brand().get("company_address") or "").strip()
+    return f"{company_name()}{', ' + addr if addr else ''}"
+
+
+def centre_line(v):
+    addr = v["address"] or ""
+    bits = [v["name"], addr] + [x for x in (v["city"], v["pincode"]) if x and x not in addr]
+    if v["phone"]:
+        bits.append("Ph " + v["phone"])
+    return ", ".join(b for b in bits if b)
+
+
+def instructions(t):
+    """Text added to the ticket reply - where to send the item depends on who covers it:
+    manufacturer warranty on a brand item -> the brand's nearest service centre;
+    shop warranty / AMC -> our shop;
+    not covered -> estimate and payment first, then our shop."""
     asset = A.get_asset(t["asset_id"]) if t["asset_id"] else None
-    text = (f"\nPlease courier it to: {company_name()}{', ' + addr if addr else ''}."
+    c = A.get_customer(t["customer_id"]) if t["customer_id"] else None
+    shop = (f"\nPlease courier it to: {shop_address()}."
             f"\nThen send the docket number here, for example: DOCKET 1234567890 {t['number']}")
+    if oem_cover(asset):
+        brand = _brand(asset)
+        v = V.nearest_centre(brand, c)
+        if v:
+            return (f"\nIt is under {brand} warranty. Please courier it to your nearest {brand} service centre:\n"
+                    f"{centre_line(v)}\nThen send the docket number here: DOCKET 1234567890 OEM {t['number']}\n"
+                    "We will follow up with them and keep you updated.")
+        notify.team_event("no_service_centre", {"brand": brand, "ticket": t["number"],
+                                                "city": (c["city"] or c["pincode"] or c["address"] or "-") if c else "-"},
+                          t["id"], dedupe_key=f"nosc:{t['id']}")
+        return (f"\nIt is under {brand} warranty. We will send you the address of your nearest {brand} service "
+                "centre shortly. You may also send it to us:" + shop)
+    if asset and A.coverage_on(asset["id"]) == "chargeable":
+        return ("\nThis item is no longer under warranty, so the repair is chargeable. We will send you an estimate "
+                "and a payment link; after payment please courier it to us." + shop.replace("Please courier it to",
+                                                                                           "Address"))
     if can_go_direct(asset):
-        text += ("\nIt is a brand product: you may also send it directly to the brand's service centre - then send "
-                 f"DOCKET 1234567890 OEM {t['number']}")
-    return text
+        return shop + ("\nIt is a brand product: if you send it to the brand's service centre instead, send "
+                       f"DOCKET 1234567890 OEM {t['number']}")
+    return shop
 
 
 def _pick_ticket(customer, text):
@@ -117,7 +156,7 @@ def handle(ctx):
                              "docket number without 'OEM'.", "ticket_id": t["id"], "customer_id": c["id"]}
         r = one("SELECT * FROM vendor_rmas WHERE ticket_id = ? AND status NOT IN ('closed') ORDER BY id DESC", (t["id"],))
         if not r:
-            v = brand_vendor(asset)
+            v = brand_vendor(asset, c)
             rid = V.create(asset["id"], v["id"], t["id"], t["subject"], route="direct", actor="customer",
                            customer_message=False)
         else:
@@ -130,7 +169,7 @@ def handle(ctx):
                 "ticket_id": t["id"], "customer_id": c["id"], "intent": "docket"}
     S.create(t["id"], "pickup", awb, None, actor="customer")
     _mark_sent_by_customer(awb)
-    if t["status"] == "new":
+    if t["status"] in ("new", "approved"):
         T.set_status(t["id"], "in_transit", f"Customer sent it by {courier}, docket {awb}", "customer")
     _staff_tell(t, "customer_docket", {"awb": awb, "courier": courier, "to": "our shop"})
     return {"reply": f"Thank you. We are tracking docket {awb} ({courier}) for {t['number']} and will tell you when it "

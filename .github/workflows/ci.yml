@@ -95,6 +95,31 @@ jobs:
       - if: failure()
         run: cat server.log
 
+  browsers:
+    # Every key screen in Chrome/Edge (Chromium), Firefox and Safari (WebKit) at phone, tablet and laptop sizes:
+    # opens without errors, fits a phone screen, the signature pad draws. Screenshots are kept as an artifact.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r requirements-optional.txt playwright
+      - run: python -m playwright install --with-deps chromium firefox webkit
+      - name: Browser tests (Chromium, Firefox, WebKit x phone, tablet, laptop)
+        env:
+          RUN_BROWSER_TESTS: "1"
+          BROWSERS: chromium,firefox,webkit
+        run: python -m pytest tests/browser -q
+      - name: Screenshots of the three stories (for the illustrated guide)
+        run: python tools/story_screenshots.py --out story-screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: story-screenshots
+          path: story-screenshots
+
   docker:
     needs: lint
     runs-on: ubuntu-latest

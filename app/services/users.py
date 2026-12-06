@@ -30,10 +30,11 @@ MANAGER_UP = {"ui.system", "ui.system_backup", "ui.data_import", "ui.import_temp
 SERVICE_WRITE = {"ui.ticket_new", "ui.ticket", "ui.ticket_receipt", "ui.shipment_action", "ui.inbox", "ui.rma",
                  "ui.serials_read", "ui.asset_parts", "ui.customers", "ui.run_jobs", "ui.stock", "ui.ticket_assign",
                  "ui.ticket_timer", "ui.ticket_files", "ui.ticket_sign", "ui.customer_portal_link",
-                 "ui.vendor_portal_link", "ui.ticket_costs"}
+                 "ui.vendor_portal_link", "ui.ticket_costs", "ui.courier_action"}
 SALES_WRITE = {"ui.customers", "ui.customer", "ui.invoice_new", "ui.invoice_cancel", "ui.invoices_import",
                "ui.assign_serials", "ui.contracts", "ui.products", "ui.stock", "ui.serials_read", "ui.asset_parts",
-               "ui.ticket_new", "ui.invoice_payment", "ui.customer_portal_link", "ui.ticket_sign", "ui.ticket_files"}
+               "ui.ticket_new", "ui.invoice_payment", "ui.customer_portal_link", "ui.ticket_sign", "ui.ticket_files",
+               "ui.courier_action", "ui.billing_sync_page", "ui.renewals"}
 ALWAYS = {"ui.login", "ui.logout", "ui.account", "ui.feedback"}
 
 

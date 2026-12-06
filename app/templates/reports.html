@@ -36,6 +36,7 @@
   <div class="panel"><h2>Vendors</h2><table><tr><th>Vendor</th><th>RMAs</th><th>Rejected</th><th>Avg days</th></tr>{% for r in s.vendors %}<tr><td>{{ r.name }}</td><td>{{ r.n }}</td><td>{{ r.rejected or 0 }}</td><td>{{ '%.1f'|format(r.tat) if r.tat else '-' }}</td></tr>{% else %}<tr><td colspan="4" class="muted">-</td></tr>{% endfor %}</table></div>
   <div class="panel"><h2>Technicians</h2><table><tr><th>Who</th><th>Jobs worked</th><th>Hours</th></tr>{% for r in s.technicians %}<tr><td>{{ r.username }}</td><td>{{ r.tickets }}</td><td>{{ '%.1f'|format((r.minutes or 0) / 60) }}</td></tr>{% else %}<tr><td colspan="3" class="muted">No time logged.</td></tr>{% endfor %}</table>
     <h2 style="margin-top:12px">Closed by</h2><table>{% for r in s.closed_by_tech %}<tr><td>{{ r.who }}</td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
-  <div class="panel"><h2>Download for Excel / accounting</h2><ul>{% for name in exports %}<li><a href="{{ url_for('ui.report_csv', name=name, start=start, end=end) }}">{{ name.replace('_', ' ').title() }} (CSV)</a></li>{% endfor %}</ul></div>
+  <div class="panel"><h2>Download for Excel / accounting</h2>
+    <p><a class="btn" href="{{ url_for('ui.reports_xlsx', start=start, end=end) }}">Everything in one Excel file</a></p><ul>{% for name in exports %}<li><a href="{{ url_for('ui.report_csv', name=name, start=start, end=end) }}">{{ name.replace('_', ' ').title() }} (CSV)</a></li>{% endfor %}</ul></div>
 </div>
 {% endblock %}

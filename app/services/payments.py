@@ -41,6 +41,8 @@ def for_invoice(invoice_id):
 
 
 def record(invoice_id, amount, method="cash", reference=None, paid_on=None, actor="staff", notify_customer=True):
+    """Record money received. Full payment of a repair estimate before the item reached us tells the customer
+    what to do next (courier it and send the docket number)."""
     inv = one("SELECT * FROM invoices WHERE id = ?", (invoice_id,))
     if not inv:
         raise ValueError("Invoice not found")
@@ -61,9 +63,18 @@ def record(invoice_id, amount, method="cash", reference=None, paid_on=None, acto
               " VALUES(?,?,?,?,?,?,?,?)", (invoice_id, inv["customer_id"], amount, method, reference,
                                            paid_on or today().isoformat(), actor, now_s()))
     if notify_customer:
+        nxt = ""
+        if inv["ticket_id"] and due - amount <= 0.005:
+            from . import customer_courier
+            from . import tickets as T
+
+            t = T.get(inv["ticket_id"])
+            if t and t["status"] in ("new", "awaiting_approval", "approved"):
+                nxt = (f" Next: please courier the item to {customer_courier.shop_address()} and send the docket "
+                       f"number here: DOCKET 1234567890 {t['number']}")
         notify.customer_event(inv["customer_id"], "payment_received", {
             "invoice": inv["number"], "amount": money(amount), "method": METHODS[method],
-            "balance": money(max(due - amount, 0))}, inv["ticket_id"], dedupe_key=f"pay:{pid}")
+            "balance": money(max(due - amount, 0)), "next": nxt}, inv["ticket_id"], dedupe_key=f"pay:{pid}")
     return pid
 
 
@@ -118,3 +129,79 @@ def reminders():
             dedupe_key=f"payrem:{inv['id']}:{rnd}")
         n += bool(sent)
     return n
+
+
+# ---------- online payment gateway (Razorpay payment links) ----------
+
+def gateway_enabled():
+    cfg = current_app.config
+    return bool(cfg.get("RAZORPAY_KEY_ID") and cfg.get("RAZORPAY_KEY_SECRET"))
+
+
+def gateway_link(inv, http=None):
+    """Create (once) a Razorpay payment link for the balance; returns its URL, or None if the gateway is not set up.
+    The customer pays by UPI, card, net banking or wallet; the webhook records the payment by itself."""
+    if not gateway_enabled():
+        return None
+    if inv["gateway_url"]:
+        return inv["gateway_url"]
+    import requests
+
+    from . import assets as A
+
+    http = http or requests
+    c = A.get_customer(inv["customer_id"])
+    cfg = current_app.config
+    from .. import region
+
+    body = {"amount": int(round(balance(inv) * 100)), "currency": region.get()["currency_code"],
+            "description": f"Invoice {inv['number']}", "reference_id": inv["number"],
+            "customer": {"name": c["name"], "contact": f"+{c['phone']}" if c["phone"] else None,
+                         "email": c["email"] or None},
+            "notify": {"sms": False, "email": False}, "reminder_enable": False}
+    r = http.post("https://api.razorpay.com/v1/payment_links", json=body, timeout=20,
+                  auth=(cfg["RAZORPAY_KEY_ID"], cfg["RAZORPAY_KEY_SECRET"]))
+    if r.status_code >= 300:
+        current_app.logger.error("Razorpay link failed: %s %s", r.status_code, r.text[:300])
+        return None
+    data = r.json()
+    run("UPDATE invoices SET gateway_link_id = ?, gateway_url = ? WHERE id = ?", (data["id"], data["short_url"], inv["id"]))
+    return data["short_url"]
+
+
+def best_pay_url(inv):
+    """Gateway link if set up, else the invoice on the customer's portal (UPI QR / pay link there)."""
+    from . import portal
+
+    return gateway_link(inv) or f"{portal.url_for_customer(inv['customer_id'])}/invoice/{inv['id']}"
+
+
+def razorpay_webhook(raw_body, signature):
+    """Verify and apply a Razorpay webhook. Returns a short status string."""
+    import hashlib
+    import hmac
+    import json
+
+    secret = current_app.config.get("RAZORPAY_WEBHOOK_SECRET") or ""
+    expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    if not secret or not hmac.compare_digest(expected, signature or ""):
+        return "bad signature"
+    ev = json.loads(raw_body or b"{}")
+    if ev.get("event") not in ("payment_link.paid", "payment.captured"):
+        return "ignored"
+    pay = ev.get("payload", {}).get("payment", {}).get("entity", {})
+    link = ev.get("payload", {}).get("payment_link", {}).get("entity", {})
+    inv = None
+    if link.get("id"):
+        inv = one("SELECT * FROM invoices WHERE gateway_link_id = ?", (link["id"],))
+    if not inv and link.get("reference_id"):
+        inv = one("SELECT * FROM invoices WHERE number = ?", (link["reference_id"],))
+    if not inv or not pay.get("id"):
+        return "unknown invoice"
+    if one("SELECT id FROM payments WHERE reference = ?", (pay["id"],)):
+        return "already recorded"
+    amount = min(round(pay.get("amount", 0) / 100, 2), balance(inv))
+    if amount <= 0:
+        return "nothing due"
+    record(inv["id"], amount, "online", pay["id"], actor="razorpay")
+    return "recorded"

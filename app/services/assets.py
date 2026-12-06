@@ -1,4 +1,6 @@
 """Customers, channel identities, products, assets (devices, parts, stock, tags, lots) and warranties."""
+import re
+
 from ..db import all_, one, run
 from ..util import next_number, norm_address, norm_phone, now_s, parse_date, today, warranty_end
 
@@ -29,12 +31,15 @@ def category_defaults(category):
 # ---------- customers & identities ----------
 
 def create_customer(name, phone=None, email=None, gstin=None, address=None,
-                    preferred_channel="whatsapp", sla_tier="standard", verified=1):
+                    preferred_channel="whatsapp", sla_tier="standard", verified=1, city=None, pincode=None):
+    if not pincode and address:
+        m = re.search(r"\b(\d{6})\b", address)
+        pincode = m.group(1) if m else None
     cid = run(
-        "INSERT INTO customers(name, phone, email, gstin, address, preferred_channel, sla_tier, verified, created_at)"
-        " VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO customers(name, phone, email, gstin, address, preferred_channel, sla_tier, verified, city, pincode,"
+        " created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         (name, norm_phone(phone) or None, (email or "").lower() or None, gstin, address,
-         preferred_channel, sla_tier, verified, now_s()),
+         preferred_channel, sla_tier, verified, (city or "").strip() or None, (pincode or "").strip() or None, now_s()),
     )
     if phone:
         add_identity(cid, "whatsapp", phone, name)
@@ -242,7 +247,7 @@ def warranty_text(asset_id):
     if cov == "chargeable":
         return f"not covered (ended {end.isoformat()})" if end else "not covered"
     labels = {"amc": "AMC", "extended": "extended warranty", "oem": "manufacturer warranty", "part": "part warranty",
-              "dealer": "dealer warranty"}
+              "dealer": "shop warranty"}
     return f"{labels.get(cov, cov)} until {end.isoformat()}" if end else labels.get(cov, cov)
 
 

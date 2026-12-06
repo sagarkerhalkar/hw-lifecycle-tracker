@@ -58,3 +58,11 @@ Until these exist, CD only publishes the Docker image and skips the deploy:
 | `STAGING_URL` | e.g. `https://staging.yourcompany.in` |
 
 Recommended: protect `main` (Settings > Branches) so pull requests must pass **CI** before merging.
+
+
+## Browser job (v1.4)
+
+`browsers` runs every key screen in **Chromium (Chrome / Edge), Firefox and WebKit (Safari)** at phone (390 px),
+tablet (820 px) and laptop (1366 px) sizes: each page must open without errors, fit a phone screen, and the
+signature pad must draw. It then plays the three stories (`tools/story_screenshots.py`) and keeps the screenshots as
+the `story-screenshots` artifact of the run. Locally: `RUN_BROWSER_TESTS=1 BROWSERS=chromium pytest tests/browser`.

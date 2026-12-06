@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Courier follow-up{% endblock %}
+{% block content %}
+<h1>Courier follow-up</h1>
+<p class="sub">Every parcel on every leg - customer, shop, vendor, OEM. Tracking refreshes by itself; this list says what to chase.
+  <span class="badge b-bad">{{ counts.bad }} need action</span> <span class="badge b-warn">{{ counts.warn }} to chase</span> <span class="badge b-good">{{ counts.ok }} moving</span></p>
+{% for r in rows %}
+<div class="panel" style="border-left:4px solid {{ 'var(--bad, #dc2626)' if r.flag == 'bad' else '#f59e0b' if r.flag == 'warn' else '#16a34a' }}">
+  <div class="row" style="align-items:start;flex-wrap:wrap">
+    <div style="min-width:240px"><b style="font-size:16px">{{ r.s.awb }}</b> <span class="muted">{{ r.courier }}</span><br>
+      <span class="badge">{{ r.leg_from }} &rarr; {{ r.leg_to }}</span>
+      {% if r.s.sent_by == 'customer' %}<span class="badge">sent by customer</span>{% endif %}<br>
+      {% if r.t %}<a href="{{ url_for('ui.ticket', tid=r.t.id) }}">{{ r.t.number }}</a> · {{ r.customer.name if r.customer else '' }}{% if r.customer and r.customer.phone %} · <a href="tel:+{{ r.customer.phone }}">{{ r.customer.phone }}</a>{% endif %}{% endif %}
+      {% if r.s.rma %} · RMA {{ r.s.rma }}{% endif %}</div>
+    <div style="min-width:220px"><b>{{ r.status }}</b>{% if r.s.last_event %}<br><span class="muted">{{ r.s.last_event }}</span>{% endif %}
+      <br><span class="muted">last update {{ r.quiet_h }} h ago{% if r.s.expected_date %} · expected {{ r.s.expected_date }}{% endif %}</span>
+      {% if r.late %} <span class="badge b-bad">late</span>{% endif %}</div>
+    <div style="flex:1;min-width:220px"><b>Next:</b> {{ r.action }}
+      {% for fu in r.followups %}<div class="muted" style="font-size:12px">{{ fu.created_at[5:16] }} · {{ fu.description }}</div>{% endfor %}
+      <a href="{{ url_for('hooks.track', awb=r.s.awb) if false else '#' }}" style="display:none"></a></div>
+  </div>
+  <div class="row" style="align-items:end;margin-top:8px;flex-wrap:wrap">
+    <form method="post" action="{{ url_for('ui.courier_action', sid=r.s.id) }}" style="flex:0"><button name="action" value="refresh" class="small secondary">Refresh tracking</button></form>
+    <form method="post" action="{{ url_for('ui.courier_action', sid=r.s.id) }}" class="row" style="align-items:end;flex:2">
+      <input type="hidden" name="action" value="followup">
+      <div style="flex:2"><label>Follow-up note (what the courier / receiver said)</label><input name="note" placeholder="Called Delhivery hub: out for delivery tomorrow"></div>
+      <div><label>New expected date</label><input type="date" name="expected_date"></div>
+      <div style="flex:0"><button class="small">Save</button></div></form>
+    <form method="post" action="{{ url_for('ui.courier_action', sid=r.s.id) }}" class="row" style="align-items:end;flex:1">
+      <input type="hidden" name="action" value="status">
+      <div><label>Set status by hand</label><select name="status">{% for k, v in statuses.items() if k != 'booked' %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div style="flex:0"><button class="small secondary">Set</button></div></form>
+  </div>
+</div>
+{% else %}<div class="panel"><p class="muted">No parcels on the way. When a customer sends a docket number, or you book a courier, it appears here.</p></div>{% endfor %}
+<div class="panel"><h2>Delivered in the last 7 days</h2>
+  <table>{% for s in delivered %}<tr><td>{{ s.awb }}</td><td>{{ courier_name(s.courier) }}</td><td>{{ legs.get(s.direction, ('-','-'))[0] }} &rarr; {{ legs.get(s.direction, ('-','-'))[1] }}</td><td class="muted">{{ (s.delivered_at or s.last_event_at or '')[:16] }}</td></tr>
+  {% else %}<tr><td class="muted">None.</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Billing software sync{% endblock %}
+{% block content %}
+<h1>Billing software sync</h1>
+<p class="sub">Sales and stock come straight from the billing / stock software you already use - Tally, Busy, Marg, Vyapar, Zoho, QuickBooks or Excel. Sales create customers, assets and warranty; purchase bills add serials to stock.</p>
+<div class="grid g2">
+  <div class="panel"><h2>Upload an export</h2>
+    <form method="post" enctype="multipart/form-data">
+      <label>What is in the file</label><select name="kind"><option value="sales">Sales register / sales invoices</option><option value="purchases">Purchase bills / stock with serial numbers</option></select>
+      <label>Excel or CSV file</label><input type="file" name="file" accept=".xlsx,.xlsm,.csv,.txt" required>
+      <p><button>Import</button></p></form>
+    {% if result %}<div class="flash">{{ result.kind|title }}: <b>{{ result.created }}</b> {{ 'invoice(s)' if result.kind == 'sales' else 'serial(s) into stock' }} added, {{ result.skipped }} already there{% if result.errors %}, {{ result.errors|length }} problem(s){% endif %}.</div>
+      {% if result.errors %}<ul>{% for e in result.errors[:30] %}<li class="muted">{{ e }}</li>{% endfor %}</ul>{% endif %}{% endif %}
+    <h2 style="margin-top:14px">Automatic: the sync folder</h2>
+    <p>Save exports into these folders (or point your billing software's scheduled export there). They are imported every 15 minutes, then moved to <code>done</code> (or <code>failed</code> with the reason below).</p>
+    <p><code>{{ folder }}{{ '\\' if '\\' in folder else '/' }}sales</code><br><code>{{ folder }}{{ '\\' if '\\' in folder else '/' }}purchases</code></p>
+    <p class="muted">Purchase bill as a PDF or photo, or serials on stickers? Use <a href="{{ url_for('ui.stock') }}">Stock inward</a>: upload the bill, scan barcodes / QR codes with the camera or a scanner.</p>
+  </div>
+  <div class="panel"><h2>How to export from your software</h2>
+    <table>{% for name, how in tips %}<tr><td><b>{{ name }}</b></td><td class="muted">{{ how }}</td></tr>{% endfor %}</table>
+    <h2 style="margin-top:14px">Columns recognised (any of these names)</h2>
+    <table style="font-size:12px">{% for k, names in aliases.items() if k in ('invoice_no','customer_name','customer_phone','model','serials','qty','unit_price','supplier','warranty_months') %}
+      <tr><td><b>{{ k.replace('_', ' ') }}</b></td><td class="muted">{{ names[:7]|join(', ') }}</td></tr>{% endfor %}</table>
+  </div>
+</div>
+<div class="panel"><h2>Import log</h2>
+  <table><tr><th>When</th><th>File</th><th>Type</th><th>Via</th><th>Added</th><th>Already there</th><th>Problems</th></tr>
+  {% for l in log %}<tr><td class="muted">{{ l.created_at[:16] }}</td><td>{{ l.filename }}</td><td>{{ l.kind }}</td><td>{{ l.via }}</td><td>{{ l.created }}</td><td>{{ l.skipped }}</td>
+    <td>{% if l.errors %}<details><summary class="badge b-warn">{{ l.errors.split('\n')|length }}</summary><pre style="white-space:pre-wrap;font-size:11px">{{ l.errors }}</pre></details>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Nothing imported yet.</td></tr>{% endfor %}</table></div>
+{% endblock %}

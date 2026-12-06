@@ -158,6 +158,16 @@ def _on_status_change(s, status, description):
         from . import vendor_rma
 
         vendor_rma.on_shipment(s, status)
+        if s["direction"] in ("customer_to_vendor", "vendor_to_customer") and status in (
+                "picked_up", "in_transit", "out_for_delivery", "failed_attempt", "rto"):
+            r = vendor_rma.get(s["vendor_rma_id"])
+            if r["ticket_id"]:  # the customer's own parcel: live updates, as for parcels to and from our shop
+                tk = T.get(r["ticket_id"])
+                notify.customer_event(tk["customer_id"], "shipment_update", T.context(
+                    tk, awb=s["awb"], courier=courier_name(s["courier"]), status_label=STATUSES[status],
+                    direction="to the service centre" if s["direction"] == "customer_to_vendor" else "return",
+                    detail=description or "", track_url=track_url(s["awb"])), tk["id"],
+                    dedupe_key=f"sh:{s['id']}:{status}")
         if status in ("failed_attempt", "rto", "exception"):
             notify.team_event("delivery_failed", {"awb": s["awb"], "courier": courier_name(s["courier"]),
                                                   "ticket": "vendor RMA", "status_label": STATUSES[status]},
@@ -282,9 +292,13 @@ def check_alerts():
     fired = []
     for s in all_("SELECT * FROM shipments WHERE status NOT IN ('delivered', 'rto')"):
         t = T.get(s["ticket_id"]) if s["ticket_id"] else None
+        if not t and s["vendor_rma_id"]:
+            rr = one("SELECT ticket_id FROM vendor_rmas WHERE id = ?", (s["vendor_rma_id"],))
+            t = T.get(rr["ticket_id"]) if rr and rr["ticket_id"] else None
         base = T.context(t) if t else {"ticket": "-", "customer": "-"}
-        if s["vendor_rma_id"]:
-            t = None  # vendor shipments: team alerts only; the RMA sends the customer plain updates
+        tid = t["id"] if t else None
+        if s["vendor_rma_id"] and s["direction"] not in ("customer_to_vendor", "vendor_to_customer"):
+            t = None  # shop <-> vendor parcels: staff alerts only; the customer gets plain updates from the RMA
         ctx = dict(base, awb=s["awb"], courier=courier_name(s["courier"]), last_event=s["last_event"] or "-",
                    expected=s["expected_date"] or "-")
         created = parse_dt(s["created_at"])
@@ -294,11 +308,11 @@ def check_alerts():
         hours_quiet = (now() - last).total_seconds() / 3600
 
         if only_booked and hours_since_created >= cfg["AWB_NOT_FOUND_HOURS"] and s["tracking_source"] != "manual":
-            if notify.team_event("awb_not_found", dict(ctx, hours=int(hours_since_created)), s["ticket_id"],
+            if notify.staff_event("awb_not_found", dict(ctx, hours=int(hours_since_created)), tid,
                                  dedupe_key=f"nf:{s['id']}"):
                 fired.append(("awb_not_found", s["awb"]))
         if not only_booked and hours_quiet >= cfg["STUCK_HOURS_TEAM"]:
-            if notify.team_event("shipment_stuck", dict(ctx, hours=int(hours_quiet)), s["ticket_id"],
+            if notify.staff_event("shipment_stuck", dict(ctx, hours=int(hours_quiet)), tid,
                                  dedupe_key=f"stuck:{s['id']}:{s['last_event_at']}"):
                 fired.append(("shipment_stuck", s["awb"]))
         if not only_booked and hours_quiet >= cfg["STUCK_HOURS_CUSTOMER"] and t:
@@ -306,7 +320,7 @@ def check_alerts():
                                      dedupe_key=f"stuck-c:{s['id']}:{s['last_event_at']}"):
                 fired.append(("customer_delay_notice", s["awb"]))
         if s["expected_date"] and today().isoformat() > s["expected_date"]:
-            if notify.team_event("shipment_delayed", ctx, s["ticket_id"], dedupe_key=f"late:{s['id']}"):
+            if notify.staff_event("shipment_delayed", ctx, tid, dedupe_key=f"late:{s['id']}"):
                 fired.append(("shipment_delayed", s["awb"]))
                 if t:
                     notify.customer_event(t["customer_id"], "shipment_delayed", ctx, t["id"],

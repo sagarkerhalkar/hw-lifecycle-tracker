@@ -55,6 +55,19 @@ def summary(start, end):
 
 
 EXPORTS = {
+    "assets_warranty": ("SELECT a.serial, p.brand, p.model, p.category, c.name customer, a.purchase_date, a.status,"
+                        " (SELECT max(end_date) FROM warranties w WHERE w.asset_id = a.id) cover_until,"
+                        " (SELECT type FROM warranties w WHERE w.asset_id = a.id ORDER BY end_date DESC LIMIT 1) cover_type,"
+                        " (SELECT count(*) FROM tickets t WHERE t.asset_id = a.id) repairs"
+                        " FROM assets a LEFT JOIN products p ON p.id = a.product_id LEFT JOIN customers c ON c.id = a.customer_id"
+                        " WHERE a.customer_id IS NOT NULL AND COALESCE(a.purchase_date, '2000-01-01') BETWEEN ? AND ?"
+                        " ORDER BY cover_until", "date"),
+    "shipments": ("SELECT s.awb, s.courier, s.direction, s.status, s.last_event, s.created_at, s.delivered_at,"
+                  " COALESCE(t.number, t2.number) ticket FROM shipments s LEFT JOIN tickets t ON t.id = s.ticket_id"
+                  " LEFT JOIN vendor_rmas r ON r.id = s.vendor_rma_id LEFT JOIN tickets t2 ON t2.id = r.ticket_id"
+                  " WHERE s.created_at BETWEEN ? AND ? ORDER BY s.id", "ts"),
+    "repair_costs": ("SELECT t.number ticket, t.coverage, c.kind, c.amount, c.note, c.created_at FROM ticket_costs c"
+                     " JOIN tickets t ON t.id = c.ticket_id WHERE c.created_at BETWEEN ? AND ? ORDER BY c.id", "ts"),
     "invoices": ("SELECT i.number, i.invoice_date, i.kind, c.name customer, i.subtotal, i.tax, i.total, i.status,"
                  " COALESCE((SELECT SUM(amount) FROM payments p WHERE p.invoice_id = i.id), 0) paid"
                  " FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.invoice_date BETWEEN ? AND ?"
@@ -77,3 +90,43 @@ EXPORTS = {
 def export_rows(name, start, end):
     sql, kind = EXPORTS[name]
     return all_(sql, (start, end + " 23:59:59" if kind == "ts" else end))
+
+
+def workbook(start, end):
+    """Every report in one Excel file: a summary sheet plus one sheet per export."""
+    import io
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Summary"
+    s = summary(start, end)
+    ws.append(["HW Lifecycle Tracker report", f"{start} to {end}"])
+    ws["A1"].font = Font(bold=True, size=14)
+    for label, value in [("Sales (total)", s["sales"]["total"]), ("Service invoices", s["service"]["total"]),
+                         ("AMC / extended warranty", s["contracts"]["total"]), ("Collected", s["collected"]["total"]),
+                         ("Still to collect (all time)", s["due_total"]), ("Tickets opened", s["tickets_opened"]),
+                         ("Tickets closed", s["tickets_closed"]), ("Average turnaround (days)", round(s["tat"]["avg_days"] or 0, 1)),
+                         ("Repair costs", s["repair_costing"]["cost"]), ("Service margin", s["repair_costing"]["margin"])]:
+        ws.append([label, value])
+    ws.column_dimensions["A"].width = 32
+    ws.column_dimensions["B"].width = 18
+    for name in EXPORTS:
+        rows = export_rows(name, start, end)
+        sh = wb.create_sheet(name.replace("_", " ").title()[:31])
+        if rows:
+            sh.append(list(rows[0].keys()))
+            for c in sh[1]:
+                c.font = Font(bold=True)
+            for r in rows:
+                sh.append([r[k] for k in r.keys()])
+            for i, k in enumerate(rows[0].keys(), start=1):
+                sh.column_dimensions[sh.cell(1, i).column_letter].width = max(12, min(40, len(k) + 4))
+            sh.freeze_panes = "A2"
+        else:
+            sh.append(["No rows in this period"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

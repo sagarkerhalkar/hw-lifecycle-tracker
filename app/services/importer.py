@@ -2,7 +2,8 @@
 
 One row per device (or per customer with no device). Columns (header names, any order, case ignored):
   name*, phone, email, tax_id (or gstin), address,
-  brand, model, category, serial, purchase_date (YYYY-MM-DD or DD-MM-YYYY), warranty_months, amc_until (YYYY-MM-DD)
+  brand, model, category, serial, purchase_date (YYYY-MM-DD or DD-MM-YYYY), warranty_months, amc_until (YYYY-MM-DD),
+  warranty_by (oem or shop), city, pincode
 Customers are matched by phone, then email, then exact name, so running the same file twice does not duplicate them.
 Rows that fail are reported with the reason; good rows are kept.
 """
@@ -68,7 +69,7 @@ def _customer(r, cache):
     if not name:
         raise ValueError("name is required")
     cid = A.create_customer(name, r.get("phone") or None, email or None, (r.get("tax_id") or r.get("gstin") or "").strip() or None,
-                            (r.get("address") or "").strip() or None)
+                            (r.get("address") or "").strip() or None, city=r.get("city"), pincode=r.get("pincode"))
     cache[key] = cid
     return cid, True
 
@@ -91,6 +92,10 @@ def import_file(data, filename, actor="import"):
                 pid = A.get_or_create_product(brand, model, (r.get("category") or "other").strip().lower(), months or 12)
                 aid = A.create_asset(serial, pid, cid, purchase_date=_date(r.get("purchase_date")), actor=actor,
                                      serial_source="import", sale=False, warranty_months=months)
+                if (r.get("warranty_by") or "").strip().lower() in ("shop", "dealer"):
+                    from ..db import run as _run
+
+                    _run("UPDATE warranties SET type = 'dealer' WHERE asset_id = ? AND type = 'oem'", (aid,))
                 amc = _date(r.get("amc_until"))
                 if amc:
                     from ..util import today

@@ -154,11 +154,13 @@ def seed():
     A.add_component(asm["id"], "ssd", "Samsung", "980 500GB NVMe", "S64DNX0T500001", 60, source="demo")
     A.add_component(asm["id"], "psu", "Antec", "VP550", "ANT550VP0001", 36, source="demo")
 
+    _three_stories(d)
+
     # Staff logins (the owner comes from ADMIN_USER / ADMIN_PASSWORD)
     from .services import users as U
 
     U.ensure_owner()
-    for uname, name, role in (("ravi", "Ravi (service)", "service"), ("meena", "Meena (sales)", "sales")):
+    for uname, name, role in (("amit", "Amit (service engineer)", "service"), ("meena", "Meena (sales)", "sales")):
         if not U.by_name(uname):
             U.create(uname, os.environ.get("DEMO_PASSWORD") or "demo1234", role, name)
 
@@ -170,9 +172,9 @@ def seed():
     set_setting("upi_id", "yourshop@okhdfcbank")
     open_t = all_("SELECT id FROM tickets WHERE status NOT IN ('closed', 'delivered', 'cancelled') ORDER BY id")
     for i, row in enumerate(open_t):
-        W.assign(row["id"], "ravi" if i % 2 == 0 else "admin", (d + timedelta(days=i - 1)).isoformat(), "demo")
+        W.assign(row["id"], "amit" if i % 2 == 0 else "admin", (d + timedelta(days=i - 1)).isoformat(), "demo")
     if open_t:
-        W.add_time(open_t[0]["id"], "ravi", 50, "Diagnosis and memory test")
+        W.add_time(open_t[0]["id"], "amit", 50, "Diagnosis and memory test")
     first_inv = all_("SELECT * FROM invoices WHERE status != 'cancelled' ORDER BY id LIMIT 3")
     if first_inv:
         P.record(first_inv[0]["id"], first_inv[0]["total"], "bank", "NEFT-88213", actor="demo", notify_customer=False)
@@ -192,3 +194,54 @@ def seed():
     intake.process({"channel": "telegram", "address": "777888999", "display_name": "Unknown user",
                     "text": "hello", "media_ref": None, "external_id": "demo-tg-1"})
     commit()
+
+
+def _three_stories(d):
+    """The owner's three stories, ready to try (see docs/TESTING.md, Part B2).
+
+    1 Sagar - Dell laptop under OEM warranty -> nearest Dell service centre (Pune)
+    2 Sagar - Samsung 1 TB SSD, warranty over -> paid repair / data recovery at the shop
+    3 Ravi  - assembled CPU under the shop's warranty (HDD and SMPS go to the shop's part vendors) + LG monitor (OEM)
+    """
+    from .db import get_setting, set_setting
+    from .services import vendor_rma as V
+
+    if not get_setting("company_address"):
+        set_setting("company_address", "Shop 3, Laxmi Road, Pune 411030 (Ph 020-2445 0000)")
+    # service-centre directory (nearest is chosen by PIN code / city) and part vendors
+    V.save_vendor("Dell Service Centre Pune", "brand_service", "pune.care@dell.example", "020-6600 1100",
+                  address="Office 12, Baner Road, Pune 411045", sla_days=7, city="Pune", pincode="411045", brands="dell")
+    V.save_vendor("Dell Service Centre Mumbai", "brand_service", "mumbai.care@dell.example", "022-6600 2200",
+                  address="Andheri East, Mumbai 400069", sla_days=7, city="Mumbai", pincode="400069", brands="dell")
+    V.save_vendor("LG Service Centre Mumbai", "brand_service", "care.mumbai@lg.example", "1800 180 9999",
+                  address="Malad West, Mumbai 400064", sla_days=10, city="Mumbai", pincode="400064", brands="lg")
+    V.save_vendor("Samsung Service Centre Pune", "brand_service", "pune@samsung.example", "1800 40 7267864",
+                  address="FC Road, Pune 411004", sla_days=10, city="Pune", pincode="411004", brands="samsung")
+    V.save_vendor("Rashi Peripherals - HDD RMA", "distributor", "rma@rashi.example", "022-4000 1111",
+                  address="Lower Parel, Mumbai 400013", sla_days=12, city="Mumbai", pincode="400013", part_types="hdd")
+    V.save_vendor("Supertron - SMPS service", "distributor", "service@supertron.example", "033-4000 2222",
+                  address="Lamington Road, Mumbai 400004", sla_days=8, city="Mumbai", pincode="400004", part_types="psu")
+
+    sagar = A.create_customer("Sagar Kerhalkar", "9890011223", "sagar@example.com", None,
+                              "Flat 4, Sus Road, Pashan, Pune 411021", city="Pune", pincode="411021")
+    invoicing.create_invoice(sagar, [
+        {"brand": "Dell", "model": "Inspiron 15 3530", "category": "laptop", "qty": 1, "unit_price": 58000,
+         "serials": "DLINSP3530S1", "warranty_months": 12}], (d - timedelta(days=60)).isoformat())
+    invoicing.create_invoice(sagar, [
+        {"brand": "Samsung", "model": "870 EVO 1TB SSD", "category": "ssd", "qty": 1, "unit_price": 7800,
+         "serials": "S6PNNS0T1TB001", "warranty_months": 12}], (d - timedelta(days=380)).isoformat())
+
+    ravi = A.create_customer("Ravi Patil", "9867055443", "ravi.patil@example.com", None,
+                             "Shop 7, Link Road, Goregaon West, Mumbai 400104", city="Mumbai", pincode="400104")
+    invoicing.create_invoice(ravi, [
+        {"brand": "Assembled", "model": "Core i7 Workstation", "category": "desktop", "qty": 1, "unit_price": 72000,
+         "serials": "ASMRAVI0001", "warranty_months": 36, "warranty_by": "shop"},
+        {"brand": "LG", "model": "24MP400 24in Monitor", "category": "monitor", "qty": 1, "unit_price": 9500,
+         "serials": "LG24MP400R01", "warranty_months": 36}], (d - timedelta(days=150)).isoformat())
+    pc = A.get_asset_by_serial("ASMRAVI0001")
+    for part, brand, model, serial in (("ram", "Corsair", "Vengeance 16GB DDR4", "CMK16GX4R01"),
+                                       ("ssd", "WD", "SN570 500GB NVMe", "WDSN570R01"),
+                                       ("hdd", "Seagate", "Barracuda 2TB", "ZFL2TBR01"),
+                                       ("psu", "Antec", "VP550 SMPS", "ANTVP550R01"),
+                                       ("motherboard", "Gigabyte", "B660M DS3H", "GBB660R01")):
+        A.add_component(pc["id"], part, brand, model, serial, 0, source="demo")

@@ -15,7 +15,10 @@
     <td>{% if v.overdue %}<span class="badge b-bad">{{ v.overdue }}</span>{% else %}0{% endif %}</td>
     <td>{{ '%.1f d'|format(v.tat) if v.tat is not none else '-' }}</td>
     <td>{{ ('%d%%'|format(100 * (v.rejected or 0) / v.total)) if v.total else '-' }}</td>
-    <td><input type="hidden" name="rma_portal" value="{{ v.rma_portal or '' }}"><input type="hidden" name="address" value="{{ v.address or '' }}"><button class="small">Save</button></td></form>
+    <td><input type="hidden" name="rma_portal" value="{{ v.rma_portal or '' }}"><input type="hidden" name="address" value="{{ v.address or '' }}">
+      <input name="city" value="{{ v.city or '' }}" placeholder="city" style="width:90px"><input name="pincode" value="{{ v.pincode or '' }}" placeholder="PIN" style="width:70px"><br>
+      <input name="brands" value="{{ v.brands or '' }}" placeholder="brands" title="Brands it services" style="width:90px"><input name="part_types" value="{{ v.part_types or '' }}" placeholder="parts" title="Parts it repairs for us (hdd, psu...)" style="width:70px">
+      <button class="small">Save</button></td></form>
     <td><form method="post" action="{{ url_for('ui.vendor_portal_link', vid=v.id) }}" style="display:flex;gap:4px">
       <button name="action" value="send" class="small" title="Email them their private link">Send</button>
       <button name="action" value="show" class="small secondary">Show</button>
@@ -34,6 +37,9 @@
       <div><label>SLA days (expected back after dispatch)</label><input name="sla_days" type="number" value="10"></div></div>
     <div class="row"><div><label>RMA email</label><input name="email"></div><div><label>Phone</label><input name="phone"></div><div><label>RMA portal link</label><input name="rma_portal"></div></div>
     <label>Address (where to ship faulty items)</label><textarea name="address"></textarea>
+    <div class="row"><div><label>City</label><input name="city"></div><div><label>PIN / postal code</label><input name="pincode"></div></div>
+    <div class="row"><div><label>Brands it services (service centres) - e.g. dell, alienware</label><input name="brands"></div>
+      <div><label>Parts it repairs / replaces for us - e.g. hdd, psu</label><input name="part_types"></div></div>
     <p><button>Add vendor</button></p></form>
 </div>
 {% endblock %}

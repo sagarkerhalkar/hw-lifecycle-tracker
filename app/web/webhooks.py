@@ -202,3 +202,14 @@ def service_worker():
 @bp.get("/offline")
 def offline_page():
     return render_template("offline.html")
+
+
+@bp.post("/webhooks/razorpay")
+def razorpay_in():
+    from ..services import payments
+
+    status = payments.razorpay_webhook(request.get_data(), request.headers.get("X-Razorpay-Signature"))
+    if status == "bad signature":
+        abort(401)
+    commit()
+    return jsonify(status=status)

@@ -18,6 +18,7 @@ Routes (the four repair routes; 1 and 2 need no vendor, 2 may raise an advance-r
 Both warranties are worked out when the RMA is raised: the customer's (from our sale) and the vendor's
 (from our purchase, recorded at stock inward), so a cover gap is flagged before anything is promised.
 """
+import re
 from datetime import timedelta
 
 from flask import current_app
@@ -81,18 +82,68 @@ def vendor_by_name(name):
     return one("SELECT * FROM vendors WHERE lower(name) = lower(?)", ((name or "").strip(),)) if name else None
 
 
+def _csv(v):
+    return ",".join(x.strip().lower() for x in (v or "").replace(";", ",").split(",") if x.strip()) or None
+
+
 def save_vendor(name, kind="distributor", email=None, phone=None, rma_portal=None, sla_days=10, address=None,
-                notes=None, vid=None):
+                notes=None, vid=None, city=None, pincode=None, brands=None, part_types=None):
+    """A distributor, a part vendor (e.g. HDD or SMPS repairs) or a brand's service centre.
+
+    brands:     brands a service centre handles ("dell, alienware") - used to find the nearest centre
+    part_types: parts this vendor repairs / replaces for us ("hdd, psu") - suggested when a part goes out
+    """
+    fields = (name.strip(), kind, email, phone, rma_portal, int(sla_days or 10), address, notes,
+              (city or "").strip() or None, (pincode or "").strip() or None, _csv(brands), _csv(part_types))
     if vid:
-        run("UPDATE vendors SET name=?, kind=?, email=?, phone=?, rma_portal=?, sla_days=?, address=?, notes=? WHERE id=?",
-            (name, kind, email, phone, rma_portal, int(sla_days or 10), address, notes, vid))
+        run("UPDATE vendors SET name=?, kind=?, email=?, phone=?, rma_portal=?, sla_days=?, address=?, notes=?,"
+            " city=?, pincode=?, brands=?, part_types=? WHERE id=?", (*fields, vid))
         return vid
     existing = vendor_by_name(name)
     if existing:
         return existing["id"]
-    return run("INSERT INTO vendors(name, kind, email, phone, rma_portal, sla_days, address, notes, created_at)"
-               " VALUES(?,?,?,?,?,?,?,?,?)", (name.strip(), kind, email, phone, rma_portal, int(sla_days or 10),
-                                              address, notes, now_s()))
+    return run("INSERT INTO vendors(name, kind, email, phone, rma_portal, sla_days, address, notes, city, pincode,"
+               " brands, part_types, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (*fields, now_s()))
+
+
+def _pin(text):
+    m = re.search(r"\b(\d{6})\b", text or "")
+    return m.group(1) if m else None
+
+
+def nearest_centre(brand, customer=None):
+    """The brand's service centre closest to the customer: same PIN code, then same PIN area (first 3 digits = same
+    sorting district), then region (first 2), then same city; any centre for the brand if nothing is closer."""
+    b = (brand or "").strip().lower()
+    if not b:
+        return None
+    rows = all_("SELECT * FROM vendors WHERE kind = 'brand_service' AND (','||COALESCE(brands,'')||',' LIKE ?"
+                " OR lower(name) LIKE ?)", (f"%,{b},%", f"%{b}%"))
+    if not rows:
+        return None
+    pin = (customer and (customer["pincode"] or _pin(customer["address"]))) or None
+    city = (customer["city"] or "").strip().lower() if customer and customer["city"] else None
+
+    def score(v):
+        vp = v["pincode"] or _pin(v["address"])
+        if pin and vp:
+            for n, s in ((6, 0), (3, 1), (2, 2)):
+                if vp[:n] == pin[:n]:
+                    return s
+        if city and (v["city"] or "").strip().lower() == city:
+            return 1
+        return 9
+    return min(rows, key=lambda v: (score(v), v["id"]))
+
+
+def vendor_for_part(part_type, supplier=None):
+    """Who repairs this kind of part for us (Vendors page 'part types'), else the supplier we bought it from."""
+    if part_type:
+        v = one("SELECT * FROM vendors WHERE ','||COALESCE(part_types,'')||',' LIKE ? ORDER BY id",
+                (f"%,{part_type.lower()},%",))
+        if v:
+            return v
+    return vendor_by_name(supplier) if supplier else None
 
 
 def scorecard():
@@ -335,7 +386,10 @@ def _after(r, status, note, actor):
                          oem_rma=r["vendor_rma_no"] or r["number"])
     elif status in ("repaired", "replaced") and customer_side:
         word = "repair is done" if status == "repaired" else "a replacement has been approved"
-        notify.customer_event(t["customer_id"], "vendor_update", T.context(t, note=f"{word}; it is on the way back to us."),
+        if note and note not in STATUS_LABELS.values():
+            word = note if status == "repaired" else f"{word} - {note}"
+        back = "it will be sent back to you directly" if r["return_to"] == "customer" else "it is on the way back to us"
+        notify.customer_event(t["customer_id"], "vendor_update", T.context(t, note=f"{word}; {back}"),
                               t["id"], dedupe_key=f"vu:{r['id']}:{status}")
     elif status == "rejected":
         notify.team_event("vendor_rejected", context(r), r["ticket_id"], dedupe_key=f"vr:{r['id']}")
@@ -383,6 +437,15 @@ def _received_back(r, a, t, actor):
         run("UPDATE assets SET status = 'in_service' WHERE id = ?", (a["id"],))
     A.asset_event(a["id"], "back_from_vendor", f"{r['number']}: {STATUS_LABELS.get(outcome, outcome)}", actor)
     if not t:
+        return
+    waiting = all_("SELECT number FROM vendor_rmas WHERE ticket_id = ? AND id != ? AND status NOT IN"
+                   " ('closed', 'received_back', 'delivered_to_customer', 'credited')", (t["id"], r["id"]))
+    if a["parent_asset_id"] and (waiting or t["status"] != "sent_to_oem"):
+        # one part of a bigger job (e.g. the HDD of a PC whose SMPS is still out): the engineer finishes the job
+        T.add_note(t["id"], f"{(a['part_type'] or 'part').upper()} back from vendor ({r['number']}: "
+                            f"{STATUS_LABELS.get(outcome, outcome)}" + (f", new serial {r['replacement_serial']}" if
+                                                                       outcome == "replaced" else "") + ")"
+                   + (f" - still waiting for {', '.join(w['number'] for w in waiting)}" if waiting else ""), actor)
         return
     if outcome == "repaired":
         _ticket_move(t, "repaired", "Repaired by service partner, tested at our shop", actor)
@@ -515,3 +578,29 @@ def customer_view(r):
     if not r["ticket_id"]:
         return []
     return all_("SELECT * FROM notifications WHERE ticket_id = ? AND audience = 'customer' ORDER BY id", (r["ticket_id"],))
+
+
+PART_NAMES = {"ram": "RAM", "ssd": "SSD", "hdd": "hard disk", "motherboard": "motherboard", "display": "display panel",
+              "battery": "battery", "keyboard": "keyboard", "psu": "power supply (SMPS)", "gpu": "graphics card",
+              "fan": "fan", "charger": "charger", "other": "part"}
+
+
+def part_replaced(rid, part_type, part_serial=None, note=None, actor="staff"):
+    """The vendor / OEM fixed the unit by changing a part inside it (e.g. the RAM in a laptop). The unit keeps its
+    serial and warranty; the new part is recorded inside it (with its serial when the vendor gives one)."""
+    r = get(rid)
+    part_type = (part_type or "other").lower()
+    if part_type not in PART_NAMES:
+        raise ValueError("Choose which part was replaced")
+    a = A.get_asset(r["asset_id"])
+    old = one("SELECT id FROM assets WHERE parent_asset_id = ? AND part_type = ? AND status NOT IN"
+              " ('replaced', 'removed', 'scrapped', 'retired') ORDER BY id LIMIT 1", (a["id"], part_type))
+    serial = (part_serial or "").strip().upper() or None
+    A.replace_part(a["id"], serial, part_type, old_part_id=old["id"] if old else None, source="oem_rma",
+                   warranty_rule="parent", ticket_id=r["ticket_id"], actor=actor,
+                   note=f"Replaced by {get_vendor(r['vendor_id'])['name']} on {r['number']}")
+    words = f"{PART_NAMES[part_type]} replaced inside your {('device')} - serial {a['serial']} unchanged" + (
+        f" (new {PART_NAMES[part_type]} {serial})" if serial else "")
+    set_status(rid, "repaired", note or words, actor)
+    event(rid, None, f"Part replaced: {PART_NAMES[part_type]}" + (f" {serial}" if serial else ""), actor)
+    return f"{PART_NAMES[part_type].capitalize()} replaced, unit serial unchanged"

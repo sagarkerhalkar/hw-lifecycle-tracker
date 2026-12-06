@@ -42,8 +42,10 @@ def devices(customer_id):
     for a in rows:
         p = A.get_product(a["product_id"]) if a["product_id"] else None
         cov = A.coverage_on(a["id"])
+        from . import service_history as SH
+
         out.append({"a": a, "p": p, "cover": cov, "end": A.warranty_end_date(a["id"]),
-                    "parts": A.components(a["id"])})
+                    "parts": A.components(a["id"]), "service": SH.history(a["id"]), "service_sum": SH.summary(a["id"])})
     return out
 
 

@@ -60,6 +60,15 @@ MIGRATIONS = [
     ("vendor_rmas", "replacement_warranty_months", "INTEGER"),
     ("users", "phone", "TEXT"),
     ("shipments", "sent_by", "TEXT"),
+    ("customers", "city", "TEXT"),
+    ("customers", "pincode", "TEXT"),
+    ("vendors", "city", "TEXT"),
+    ("vendors", "pincode", "TEXT"),
+    ("vendors", "brands", "TEXT"),
+    ("vendors", "part_types", "TEXT"),
+    ("products", "warranty_by", "TEXT NOT NULL DEFAULT 'oem'"),
+    ("invoices", "gateway_link_id", "TEXT"),
+    ("invoices", "gateway_url", "TEXT"),
 ]
 
 

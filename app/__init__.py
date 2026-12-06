@@ -8,7 +8,7 @@ from flask import Flask
 
 from . import db
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 
 def data_dir():
@@ -95,6 +95,14 @@ def create_app(overrides=None):
         # Payment reminders: days after the invoice date (0 = off); then weekly, at most 3
         PAYMENT_REMINDER_DAYS=_env_int("PAYMENT_REMINDER_DAYS", 7),
         PASSWORD_MIN_LENGTH=max(4, _env_int("PASSWORD_MIN_LENGTH", 6)),
+        # Online payments (Razorpay payment links; webhook URL: <BASE_URL>/webhooks/razorpay)
+        RAZORPAY_KEY_ID=env("RAZORPAY_KEY_ID", ""),
+        RAZORPAY_KEY_SECRET=env("RAZORPAY_KEY_SECRET", ""),
+        RAZORPAY_WEBHOOK_SECRET=env("RAZORPAY_WEBHOOK_SECRET", ""),
+        AUTO_INVOICE_ON_APPROVAL=env("AUTO_INVOICE_ON_APPROVAL", "1") == "1",
+        # Folder where the billing software drops sales / purchase exports (default <data folder>/sync)
+        SYNC_DIR=env("SYNC_DIR", ""),
+
         # Commercial licensing: optional online revocation check (works offline without it)
         LICENSE_SERVER_URL=env("LICENSE_SERVER_URL", ""),
         VERSION=__version__,

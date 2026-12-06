@@ -148,3 +148,57 @@ Status is either **Built** (in the app and tested) or **Planned** (a later phase
 | How to test on my machine | Built | [TESTING.md](TESTING.md) parts A to C |
 | How to test with customers | Built | [TESTING.md](TESTING.md) part D (4-week pilot) |
 | Purchase orders, live Tally / QuickBooks / Xero, multi-branch, languages, gateway webhooks | Planned | [COMPARISON.md](COMPARISON.md) gaps; [PLAN.md](PLAN.md) §17 and §18 |
+
+## 8. The owner's three stories, courier follow-up, billing sync, analytics
+
+> Two stories, plus a third. **Story 1:** I am Sagar. I go to a shop that stocks all kinds of IT assets (laptops,
+> hard disks, cables, RAM, SSDs, HDDs) and buy two things: a Dell laptop and a 1 TB Samsung SSD with the
+> manufacturer's warranty. After two months the laptop has a problem and I raise a complaint. The shop gives me the
+> address of the nearest service centre for that brand, and I courier the laptop there. The shopkeeper and I both
+> follow up, and the system must track with the courier whether it has been delivered to the OEM. The OEM does
+> its part: it replaces the RAM, or replaces the laptop, and couriers it back to me. The system must follow that
+> shipment number too and give real-time updates to the shop and to me.
+>
+> **Story 2:** After a year my Samsung SSD gets corrupted and is no longer under warranty, so I pay the shop for
+> the repair. The shop asks me to send the SSD so they can back up the data and repair it. I courier it to the
+> shop; they recover the data and repair it (or replace it if needed) and send it back. Again the courier is
+> followed up, with payment through a payment gateway.
+>
+> **Story 3:** Ravi buys an assembled CPU and a monitor. The CPU is covered by the shop; the monitor has the
+> manufacturer's warranty. When the CPU has a problem, the shop can repair some parts itself, such as the SSD and
+> the motherboard, but for hard disks and the SMPS it has vendors. The customer couriers it to the shop; the shop
+> repairs what it can and sends the rest to the vendor, who repairs or replaces it. Everything is sent back to the
+> customer and followed up properly.
+>
+> I want the warranty status of every asset, including the customer's AMC, and a notification when warranty or
+> AMC is ending so we can sell an AMC. I want to download all reports and see them graphically, to an
+> international standard, optimised for mobile, laptop, every browser and every operating system, with CI/CD
+> testing for everything. Give me the proper app, the steps to check it with pictures, and the plan and map, and
+> update GitHub. You have full authority to add whatever I have missed and to do better than what I describe -
+> with good visual graphics and analytics.
+
+> Also: courier follow-up must be done properly - this is the main part. Keep the maintenance record of every asset:
+> what was repaired or replaced, when, and whether it was under warranty. The shop can add stock from its purchase
+> bill or Excel - just upload the bill or scan the barcode - and keep the serial-number list; when an item is sold,
+> it is updated against the customer. Our system should take sales and stock data from whatever billing software
+> the shop already uses. Update GitHub with the flow diagram and plan.
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Story 1: nearest brand service centre by the customer's PIN code / city | Built | Vendors (brands, city, PIN); bot reply |
+| Story 1: customer couriers to the OEM, the app follows the courier, live updates to shop and customer | Built | `DOCKET <no> OEM`; Courier follow-up; WhatsApp updates |
+| Story 1: OEM replaces a part (RAM) or the whole laptop, couriers it back | Built | OEM's own page: *part replaced* / *replaced* / *repaired*, *shipped back* |
+| Story 2: out of warranty → estimate → payment gateway → courier to shop → repair / data recovery → back | Built | Estimate before receipt; APPROVE → invoice + pay link; Razorpay webhook; UPI QR |
+| Story 3: assembled PC under shop warranty; shop repairs some parts, HDD / SMPS to their own vendors | Built | Warranty given by *shop* on the invoice line; vendors' *part types*; item → vendor suggestion |
+| Story 3: the job finishes only when every part is back | Built | Vendor RMA logic |
+| Monitor (OEM) → nearest brand centre | Built | Same as story 1 |
+| Warranty and AMC status of every asset; notify before it ends; sell AMC | Built | Asset page; Renewals; automatic reminders; *Offer now* |
+| Maintenance record per asset (what, when, who, under warranty or not, cost) | Built | Asset → Service history; customer portal |
+| Courier follow-up as the main part | Built | Courier follow-up desk, docket reminders, alerts to engineer and owner, live customer updates |
+| Stock from purchase bills / Excel / barcode scan; serial list; sale updates the customer | Built | Stock inward (bill PDF / photo / scan / Excel); Billing sync (purchases) |
+| Data from whatever billing software the shop uses | Built | Billing sync: Tally, Busy, Marg, Vyapar, Zoho, QuickBooks, Excel; upload or sync folder |
+| Download all reports; graphical analytics | Built | Analytics (charts); Reports (CSV); one Excel workbook |
+| Mobile, laptop, every browser and OS, tested in CI | Built | Browser job: Chromium, Firefox, WebKit × phone, tablet, laptop |
+| Steps to check, with pictures | Built | [stories/STORIES.md](stories/STORIES.md) (21 screenshots); [TESTING.md](TESTING.md) Part B2 |
+| Plan, map and flow diagram on GitHub | Built | [REPAIR_FLOW.md](REPAIR_FLOW.md) map; [PLAN.md](PLAN.md) §19 |
+| 3D charts | Not done on purpose | Flat charts are read accurately; 3D distorts values. Every chart is interactive instead |

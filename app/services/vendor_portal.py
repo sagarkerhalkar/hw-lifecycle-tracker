@@ -20,6 +20,7 @@ ACTIONS = {
     "received": "We received the item",
     "in_repair": "Under repair",
     "repaired": "Repaired - same unit",
+    "part_replaced": "Repaired by replacing a part (unit keeps its serial)",
     "replaced": "Replaced - new serial number",
     "rejected": "Rejected - not covered",
     "ship_back": "Shipped back - AWB number",
@@ -67,9 +68,9 @@ def allowed_actions(r):
     if s in ("dispatched", "approved") or (s == "requested" and r["route"] == "direct"):
         out.insert(0, "received")
     if s in ("at_vendor",):
-        out[:0] = ["in_repair", "repaired", "replaced", "rejected"]
+        out[:0] = ["in_repair", "repaired", "part_replaced", "replaced", "rejected"]
     if s == "in_repair":
-        out[:0] = ["repaired", "replaced", "rejected"]
+        out[:0] = ["repaired", "part_replaced", "replaced", "rejected"]
     if s in ("repaired", "replaced", "rejected"):
         out.insert(0, "ship_back")
     if s == "requested":
@@ -108,6 +109,8 @@ def act(vendor, rid, action, form):
         V.set_status(rid, "replaced", note or f"Replaced with {serial.upper()}", who, replacement_serial=serial,
                      replacement_warranty=rule, replacement_warranty_months=months)
         msg = f"Replacement {serial.upper()} recorded"
+    elif action == "part_replaced":
+        msg = V.part_replaced(rid, form.get("part_type"), form.get("part_serial"), note, who)
     elif action == "rejected":
         reason = (form.get("reject_reason") or "").strip()
         if not reason:
@@ -130,7 +133,7 @@ def act(vendor, rid, action, form):
         V.set_status(rid, action, note or V.STATUS_LABELS[action], who)
         msg = V.STATUS_LABELS[action]
     charge = (form.get("charge") or "").strip()
-    if charge and action in ("repaired", "replaced", "rejected") and r["ticket_id"]:
+    if charge and action in ("repaired", "part_replaced", "replaced", "rejected") and r["ticket_id"]:
         from . import costing
 
         costing.add_cost(r["ticket_id"], "oem", charge, f"{vendor['name']} charge on {r['number']}", who)

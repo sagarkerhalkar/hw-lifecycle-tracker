@@ -1,0 +1,50 @@
+{# Charts drawn as SVG on the server: no JavaScript library, works offline, prints, scales on phones.
+   Hover (or tap) a bar / point to see its value. #}
+{% macro _fmt(v, money_fmt) %}{% if money_fmt %}{{ v|money }}{% elif v is number and v != v|int %}{{ '%.1f'|format(v) }}{% else %}{{ v }}{% endif %}{% endmacro %}
+
+{% macro bars(labels, values, money_fmt=False, color='var(--accent, #2563eb)', h=200, unit='') %}
+{% set n = labels|length %}{% set mx = (values|max if values else 0) or 1 %}{% set w = 640 %}{% set pad = 36 %}{% set bw = ((w - pad) / (n or 1)) %}
+<svg viewBox="0 0 {{ w }} {{ h + 34 }}" class="chart" role="img" preserveAspectRatio="xMidYMid meet">
+  {% for g in [0, 0.5, 1] %}<line x1="{{ pad }}" x2="{{ w }}" y1="{{ 8 + (h - 8) * (1 - g) }}" y2="{{ 8 + (h - 8) * (1 - g) }}" class="grid"/>
+  <text x="{{ pad - 4 }}" y="{{ 12 + (h - 8) * (1 - g) }}" text-anchor="end" class="axis">{% if money_fmt %}{{ ((mx * g) / 1000)|round(0)|int }}k{% else %}{{ (mx * g)|round(1) }}{% endif %}</text>{% endfor %}
+  {% for i in range(n) %}{% set v = values[i] or 0 %}{% set bh = (h - 8) * v / mx %}
+  <g><rect x="{{ pad + i * bw + bw * 0.15 }}" y="{{ h - bh }}" width="{{ bw * 0.7 }}" height="{{ bh if bh > 0 else 0 }}" rx="3" fill="{{ color }}"><title>{{ labels[i] }}: {{ _fmt(v, money_fmt) }}{{ unit }}</title></rect>
+  <text x="{{ pad + i * bw + bw / 2 }}" y="{{ h + 16 }}" text-anchor="middle" class="axis">{{ labels[i] }}</text></g>{% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro lines(labels, series, money_fmt=False, h=200) %}
+{# series: list of (name, values, color) #}
+{% set n = labels|length %}{% set ns = namespace(mx=1) %}{% for s in series %}{% for v in s[1] %}{% if (v or 0) > ns.mx %}{% set ns.mx = v %}{% endif %}{% endfor %}{% endfor %}
+{% set w = 640 %}{% set pad = 36 %}{% set step = (w - pad - 10) / ((n - 1) if n > 1 else 1) %}
+<svg viewBox="0 0 {{ w }} {{ h + 52 }}" class="chart" role="img" preserveAspectRatio="xMidYMid meet">
+  {% for g in [0, 0.5, 1] %}<line x1="{{ pad }}" x2="{{ w }}" y1="{{ 8 + (h - 8) * (1 - g) }}" y2="{{ 8 + (h - 8) * (1 - g) }}" class="grid"/>
+  <text x="{{ pad - 4 }}" y="{{ 12 + (h - 8) * (1 - g) }}" text-anchor="end" class="axis">{% if money_fmt %}{{ ((ns.mx * g) / 1000)|round(0)|int }}k{% else %}{{ (ns.mx * g)|round(1) }}{% endif %}</text>{% endfor %}
+  {% for s in series %}
+  <polyline fill="none" stroke="{{ s[2] }}" stroke-width="2.5" stroke-linejoin="round" points="{% for i in range(n) %}{{ pad + i * step }},{{ h - (h - 8) * ((s[1][i] or 0) / ns.mx) }} {% endfor %}"/>
+  {% for i in range(n) %}<circle cx="{{ pad + i * step }}" cy="{{ h - (h - 8) * ((s[1][i] or 0) / ns.mx) }}" r="4" fill="{{ s[2] }}"><title>{{ s[0] }} {{ labels[i] }}: {{ _fmt(s[1][i] or 0, money_fmt) }}</title></circle>{% endfor %}
+  {% endfor %}
+  {% for i in range(n) %}{% if n <= 12 or i % 2 == 0 %}<text x="{{ pad + i * step }}" y="{{ h + 16 }}" text-anchor="middle" class="axis">{{ labels[i] }}</text>{% endif %}{% endfor %}
+  {% for s in series %}<rect x="{{ pad + loop.index0 * 150 }}" y="{{ h + 30 }}" width="12" height="12" rx="2" fill="{{ s[2] }}"/><text x="{{ pad + loop.index0 * 150 + 18 }}" y="{{ h + 40 }}" class="axis">{{ s[0] }}</text>{% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro hbars(items, money_fmt=False, color='var(--accent, #2563eb)', unit='') %}
+{# items: list of (label, value) #}
+{% set mx = (items|map(attribute=1)|max if items else 0) or 1 %}{% set rowh = 26 %}
+<svg viewBox="0 0 640 {{ (items|length) * rowh + 6 }}" class="chart" role="img" preserveAspectRatio="xMidYMid meet">
+  {% for label, v in items %}<g><text x="0" y="{{ loop.index0 * rowh + 17 }}" class="axis">{{ label[:26] }}</text>
+  <rect x="200" y="{{ loop.index0 * rowh + 4 }}" width="{{ 360 * (v or 0) / mx }}" height="{{ rowh - 9 }}" rx="3" fill="{{ color }}"><title>{{ label }}: {{ _fmt(v or 0, money_fmt) }}{{ unit }}</title></rect>
+  <text x="{{ 206 + 360 * (v or 0) / mx }}" y="{{ loop.index0 * rowh + 17 }}" class="axis">{{ _fmt(v or 0, money_fmt) }}{{ unit }}</text></g>{% endfor %}
+  {% if not items %}<text x="0" y="16" class="axis">No data yet</text>{% endif %}
+</svg>
+{% endmacro %}
+
+{% macro share(items) %}
+{# 100% bar: items list of (label, value, color) - for mixes such as cover type or channel #}
+{% set tot = (items|map(attribute=1)|sum) or 1 %}{% set ns = namespace(x=0) %}
+<svg viewBox="0 0 640 {{ 50 + ((items|length - 1) // 4) * 16 }}" class="chart" role="img" preserveAspectRatio="xMidYMid meet">
+  {% for label, v, c in items %}{% set wd = 640 * (v or 0) / tot %}<rect x="{{ ns.x }}" y="0" width="{{ wd }}" height="26" fill="{{ c }}"><title>{{ label }}: {{ v }} ({{ (100 * (v or 0) / tot)|round|int }}%)</title></rect>{% set ns.x = ns.x + wd %}{% endfor %}
+  {% set ns.x = 0 %}{% for label, v, c in items %}<rect x="{{ (loop.index0 % 4) * 160 }}" y="{{ 34 + (loop.index0 // 4) * 16 }}" width="10" height="10" rx="2" fill="{{ c }}"/><text x="{{ (loop.index0 % 4) * 160 + 14 }}" y="{{ 43 + (loop.index0 // 4) * 16 }}" class="axis">{{ label[:16] }} {{ (100 * (v or 0) / tot)|round|int }}%</text>{% endfor %}
+</svg>
+{% endmacro %}

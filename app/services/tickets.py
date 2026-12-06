@@ -31,13 +31,13 @@ STATUS_LABELS = {
 }
 
 TRANSITIONS = {
-    "new": ["pickup_scheduled", "in_transit", "received", "sent_to_oem", "cancelled"],
+    "new": ["pickup_scheduled", "in_transit", "received", "sent_to_oem", "awaiting_approval", "cancelled"],
     "pickup_scheduled": ["in_transit", "received", "cancelled"],
     "in_transit": ["received"],
     "received": ["diagnosed", "sent_to_oem"],
     "diagnosed": ["awaiting_approval", "sent_to_oem", "repaired", "replaced"],
     "awaiting_approval": ["approved", "declined"],
-    "approved": ["sent_to_oem", "repaired", "replaced"],
+    "approved": ["in_transit", "received", "sent_to_oem", "repaired", "replaced"],
     "declined": ["return_shipped", "delivered"],
     "sent_to_oem": ["repaired", "replaced", "awaiting_approval"],
     "repaired": ["return_shipped", "delivered"],
@@ -61,7 +61,7 @@ STATUS_EVENT = {
 }
 
 COVERAGE_LABELS = {"amc": "AMC", "extended": "Extended warranty", "oem": "Manufacturer warranty",
-                   "dealer": "Dealer warranty", "chargeable": "Not covered (chargeable)", "unknown": "To be checked"}
+                   "dealer": "Shop warranty", "chargeable": "Not covered (chargeable)", "unknown": "To be checked"}
 
 SLA_HOURS_BY_TIER = {"premium": 24, "standard": None}
 
@@ -195,6 +195,17 @@ def customer_decision(ticket_id, approve, actor="customer"):
                    "Customer approved the quote" if approve else "Customer declined the quote", actor)
     notify.team_event("quote_approved" if approve else "quote_declined", context(t), ticket_id,
                       dedupe_key=f"qd:{ticket_id}")
+    if approve and t["quote_amount"] and current_app.config.get("AUTO_INVOICE_ON_APPROVAL", True) and not one(
+            "SELECT id FROM invoices WHERE ticket_id = ? AND status != 'cancelled'", (ticket_id,)):
+        from .. import region
+        from . import payments
+
+        rate = region.tax_rate()
+        inv_id = create_service_invoice(ticket_id, round(t["quote_amount"] / (1 + rate / 100), 2),
+                                        f"Repair estimate - {t['number']}: {t['subject']}", rate, "system")
+        inv = one("SELECT * FROM invoices WHERE id = ?", (inv_id,))
+        notify.customer_event(t["customer_id"], "pay_request", context(
+            t, amount=money(inv["total"]), pay_url=payments.best_pay_url(inv)), ticket_id, dedupe_key=f"payreq:{inv_id}")
     return t
 
 
