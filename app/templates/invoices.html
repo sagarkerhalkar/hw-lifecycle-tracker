@@ -3,7 +3,7 @@
 {% block content %}
 <div class="row" style="align-items:center">
   <div><h1>Invoices</h1><p class="sub">Make invoices here by hand, or import them from your accounting software. Either way, serials become assets with warranty.</p></div>
-  <div style="flex:0;white-space:nowrap"><a class="btn" href="{{ url_for('ui.invoice_new') }}">+ New invoice</a>
+  <div style="flex:0 1 auto;display:flex;flex-wrap:wrap;gap:6px"><a class="btn" href="{{ url_for('ui.invoice_new') }}">+ New invoice</a>
     <a class="btn secondary" href="{{ url_for('ui.invoices_export') }}">Export CSV for Tally</a></div>
 </div>
 {% if missing %}

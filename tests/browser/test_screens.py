@@ -4,14 +4,16 @@ from playwright.sync_api import sync_playwright
 
 STAFF_PAGES = ["/", "/inbox", "/tickets", "/tickets/1", "/tickets/1/jobsheet", "/my-jobs", "/couriers", "/rmas",
                "/vendors", "/assets", "/stock", "/invoices", "/invoices/new", "/payments/due", "/customers",
-               "/analytics", "/reports", "/renewals", "/sync", "/import", "/system", "/users", "/region", "/settings"]
+               "/analytics", "/reports", "/renewals", "/sync", "/import", "/system", "/users", "/region", "/settings",
+               "/invoices/1", "/customers/1", "/rmas/1", "/contracts", "/products", "/notifications", "/shipments",
+               "/assets/1", "/feedback", "/account", "/board"]
 
 
 @pytest.fixture
 def page(server, browser_name, size):
     with sync_playwright() as p:
         b = getattr(p, browser_name).launch()
-        ctx = b.new_context(viewport={"width": size[0], "height": size[1]}, is_mobile=size[0] < 500 and browser_name != "firefox")
+        ctx = b.new_context(viewport={"width": size[0], "height": size[1]})  # strict: no mobile zoom-out to hide overflow
         pg = ctx.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -35,7 +37,7 @@ def test_staff_screens(server, page, browser_name, size):
         r = page.goto(server["url"] + path)
         assert r.status == 200, f"{path} -> {r.status} in {browser_name}"
         assert "Something went wrong" not in page.content(), path
-        if size[0] < 500 and path in ("/", "/tickets", "/analytics", "/couriers"):
+        if size[0] < 500 and path not in ("/tickets/1/jobsheet", "/board"):  # printable sheet and TV board are wide
             over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             assert over <= 24, f"{path} is {over}px wider than a phone screen in {browser_name}"
     assert not [e for e in page.errors if "favicon" not in e], page.errors

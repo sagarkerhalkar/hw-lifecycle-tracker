@@ -7,7 +7,7 @@
 body { margin: 0; background: var(--bg); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-.layout { display: grid; grid-template-columns: 210px 1fr; min-height: 100vh; }
+.layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 100vh; }
 nav.side { background: var(--side, #111827); color: #cbd5e1; padding: 18px 12px; }
 nav.side .brand { color: #fff; font-weight: 700; font-size: 15px; margin: 0 8px 18px; }
 nav.side a { display: block; color: #cbd5e1; padding: 8px 10px; border-radius: 6px; margin-bottom: 2px; }
@@ -57,7 +57,7 @@ nav.side .ver { color: #64748b; font-size: 11px; margin: 14px 10px 0; }
 .steps span { padding: 4px 10px; border-radius: 999px; background: #eef2f6; font-size: 12px; }
 .steps span.on { background: var(--accent); color: #fff; }
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   nav.side { display: flex; flex-wrap: nowrap; overflow-x: auto; align-items: center; gap: 2px; padding: 8px 10px; position: sticky; top: 0; z-index: 5; -webkit-overflow-scrolling: touch; }
   nav.side .brand { margin: 0 10px 0 4px; font-size: 14px; white-space: nowrap; }
   nav.side .brand div, nav.side .sep, nav.side .ver, nav.side .brand-logo { display: none; }
@@ -96,3 +96,12 @@ svg.chart .grid { stroke: #e5e7eb; stroke-width: 1; }
 svg.chart .axis { fill: #6b7280; font-size: 11px; font-family: inherit; }
 svg.chart rect:hover, svg.chart circle:hover { opacity: .8; }
 .kpi-up { color: #15803d; } .kpi-down { color: #b91c1c; }
+
+/* never let a wide table or a long word push the page wider than the screen (Firefox / Safari on phones) */
+main, nav.side, .grid > *, .panel { min-width: 0; }
+.panel { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .g2, .g3, .g4 { grid-template-columns: minmax(0, 1fr); }
+  .grid.g4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .panel table, .public table { display: block; max-width: 100%; overflow-x: auto; }
+}

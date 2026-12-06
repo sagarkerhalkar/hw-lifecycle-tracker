@@ -106,7 +106,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt -r requirements-optional.txt playwright
-      - run: python -m playwright install --with-deps chromium firefox webkit
+      - name: Install browsers (retry - the download server sometimes drops the connection)
+        run: for i in 1 2 3; do python -m playwright install --with-deps chromium firefox webkit && break; sleep 15; done
       - name: Browser tests (Chromium, Firefox, WebKit x phone, tablet, laptop)
         env:
           RUN_BROWSER_TESTS: "1"
