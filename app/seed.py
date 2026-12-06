@@ -1,5 +1,6 @@
 """Demo data: three customers, invoices with serials, an extended warranty, tickets from
 WhatsApp / email / the health agent, and a courier shipment in progress."""
+import os
 from datetime import timedelta
 
 from .db import all_, commit, one, run
@@ -150,7 +151,7 @@ def seed():
     U.ensure_owner()
     for uname, name, role in (("ravi", "Ravi (service)", "service"), ("meena", "Meena (sales)", "sales")):
         if not U.by_name(uname):
-            U.create(uname, "demo1234", role, name)
+            U.create(uname, os.environ.get("DEMO_PASSWORD") or "demo1234", role, name)
 
     # v1.3 demo: jobs assigned with due dates and time logged, payments, reorder levels, portal link, UPI ID
     from .db import set_setting

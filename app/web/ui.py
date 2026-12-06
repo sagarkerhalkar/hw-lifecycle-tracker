@@ -75,14 +75,16 @@ def login():
     if request.method == "POST":
         from ..services import users as U
 
-        u = U.authenticate(request.form.get("user", ""), request.form.get("password", ""))
+        name = request.form.get("user", "")
+        u = U.authenticate(name, request.form.get("password", ""), request.remote_addr)
         commit()
         if u:
             session.clear()
             session["user"], session["role"] = u["username"], u["role"]
             nxt = request.args.get("next") or ""
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("ui.dashboard"))
-        flash("Wrong user or password")
+        flash(f"Too many wrong passwords - try again in {U.LOCK_MINUTES} minutes"
+              if U.is_locked(name, request.remote_addr) else "Wrong user or password")
     return render_template("login.html")
 
 

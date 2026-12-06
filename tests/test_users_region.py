@@ -119,3 +119,24 @@ def test_region_uae(app, staff):
     assert b"VAT %" in page and b'value="5"' in page
     r = staff.post("/region", data={"country": "AE", "tax_rate": "abc"}, follow_redirects=True)
     assert b"between 0 and 100" in r.data
+
+
+def test_login_locks_after_wrong_passwords(app, client):
+    for _ in range(U.MAX_FAILS):
+        _login(client, "admin", "wrong")
+    r = _login(client, "admin", "admin")  # right password, but locked for now
+    assert r.status_code == 200 and b"Too many wrong passwords" in r.data
+    U._fails.clear()
+    assert _login(client, "admin", "admin").status_code == 302
+
+
+def test_behind_cloudflare_https(tmp_path, monkeypatch):
+    from app import create_app
+
+    monkeypatch.setenv("HWTRACK_DATA_DIR", str(tmp_path / "d"))
+    app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "x.db"), "BASE_URL": "https://hwtrack.example.com"})
+    with app.test_client() as c:
+        r = c.get("/login", headers={"X-Forwarded-Proto": "https", "X-Forwarded-For": "203.0.113.9",
+                                     "X-Forwarded-Host": "hwtrack.example.com"})
+        assert r.status_code == 200
+        assert r.headers["Strict-Transport-Security"] and r.headers["X-Frame-Options"] == "SAMEORIGIN"

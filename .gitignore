@@ -14,3 +14,5 @@ wheels/
 # never commit the vendor's private licence key
 *private_key*.pem
 .hwtrack-vendor/
+MY-LOGINS.txt
+start.bat

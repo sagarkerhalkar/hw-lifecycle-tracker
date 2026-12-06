@@ -118,6 +118,25 @@ def create_app(overrides=None):
 
     app.jinja_env.filters["money"] = money
 
+    # Behind Cloudflare Tunnel / nginx / Caddy: trust the proxy's headers for the visitor's address and https.
+    https = app.config["BASE_URL"].startswith("https://")
+    if os.environ.get("TRUST_PROXY", "1" if https else "0") == "1":
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                      SESSION_COOKIE_SECURE=https and not app.config.get("TESTING"),
+                      PERMANENT_SESSION_LIFETIME=60 * 60 * 12)
+
+    @app.after_request
+    def _security_headers(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        if https:
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return resp
+
     def days_between(a, b):
         from datetime import date
 

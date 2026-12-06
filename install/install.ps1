@@ -2,7 +2,8 @@
 #   Online:   powershell -ExecutionPolicy Bypass -File install\install.ps1
 #   Offline:  copy the offline bundle's wheels\ folder next to this repo, then add -Offline
 #   Startup:  add -Startup to start the app automatically when Windows starts (Task Scheduler)
-param([switch]$Offline, [switch]$Startup)
+#   Domain:   add -Domain hwtrack.example.com when it will be reached through Cloudflare Tunnel / a reverse proxy
+param([switch]$Offline, [switch]$Startup, [string]$Domain = "")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $Root = (Get-Location).Path
@@ -33,9 +34,21 @@ if (-not (Test-Path ".env")) {
   $secret = & "$Root\.venv\Scripts\python.exe" -c "import secrets; print(secrets.token_hex(32))"
   $apikey = & "$Root\.venv\Scripts\python.exe" -c "import secrets; print(secrets.token_urlsafe(24))"
   $pass = & "$Root\.venv\Scripts\python.exe" -c "import secrets; print(secrets.token_urlsafe(9))"
+  $demo = & "$Root\.venv\Scripts\python.exe" -c "import secrets; print(secrets.token_urlsafe(8))"
   $content = $content -replace '^SECRET_KEY=.*', "SECRET_KEY=$secret" -replace '^API_KEY=.*', "API_KEY=$apikey" -replace '^ADMIN_PASSWORD=.*', "ADMIN_PASSWORD=$pass"
+  if ($Domain) { $content = $content -replace '^BASE_URL=.*', "BASE_URL=https://$Domain" }
+  else { $content = $content -replace '^BASE_URL=.*', "BASE_URL=http://localhost:5000" }
+  $content += "", "# Password for the demo staff logins ravi and meena (only used by --seed)", "DEMO_PASSWORD=$demo"
   Set-Content -Path ".env" -Value $content -Encoding UTF8
-  Write-Host "Created .env - admin password: $pass  (change it in .env)"
+  $info = @("HW Lifecycle Tracker - your logins (keep this file private)", "Address: $(if ($Domain) {"https://$Domain"} else {'http://localhost:5000'})",
+            "Owner login: admin / $pass", "Demo staff (after start.bat --seed): ravi / $demo  and  meena / $demo")
+  Set-Content -Path "MY-LOGINS.txt" -Value $info -Encoding UTF8
+  Write-Host ""
+  Write-Host "Created .env. Your logins are saved in $Root\MY-LOGINS.txt" -ForegroundColor Green
+  $info | ForEach-Object { Write-Host "  $_" }
+} elseif ($Domain) {
+  (Get-Content ".env") -replace '^BASE_URL=.*', "BASE_URL=https://$Domain" | Set-Content ".env" -Encoding UTF8
+  Write-Host "Updated BASE_URL in .env to https://$Domain"
 }
 
 Set-Content -Path "start.bat" -Value "@echo off`r`ncd /d `"$Root`"`r`n`".venv\Scripts\python.exe`" run.py %*" -Encoding ASCII

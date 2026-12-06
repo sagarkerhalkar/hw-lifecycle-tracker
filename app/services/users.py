@@ -8,6 +8,9 @@ Roles, from most to least access:
   viewer   reads every screen, changes nothing
 Every change is stamped with the username in the ticket / asset / RMA history.
 """
+import threading
+import time
+
 from flask import current_app
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -59,12 +62,46 @@ def ensure_owner():
         (cfg["ADMIN_USER"], "Owner", generate_password_hash(cfg["ADMIN_PASSWORD"]), "owner", now_s()))
 
 
-def authenticate(username, password):
+# Wrong-password lock: after MAX_FAILS failures for one login, or from one address, wait LOCK_MINUTES.
+MAX_FAILS = 5
+LOCK_MINUTES = 15
+_fails = {}
+_fails_lock = threading.Lock()
+
+
+def _locked(key):
+    with _fails_lock:
+        n, since = _fails.get(key, (0, 0.0))
+        if n >= MAX_FAILS and time.time() - since < LOCK_MINUTES * 60:
+            return True
+        if n and time.time() - since >= LOCK_MINUTES * 60:
+            _fails.pop(key, None)
+        return False
+
+
+def _fail(key):
+    with _fails_lock:
+        n, since = _fails.get(key, (0, time.time()))
+        _fails[key] = (n + 1, since if n else time.time())
+
+
+def is_locked(username, ip=None):
+    return _locked(f"u:{(username or '').strip().lower()}") or bool(ip and _locked(f"ip:{ip}"))
+
+
+def authenticate(username, password, ip=None):
     ensure_owner()
+    if is_locked(username, ip):
+        return None
     u = one("SELECT * FROM users WHERE username = ? AND active = 1", ((username or "").strip(),))
     if u and check_password_hash(u["password_hash"], password or ""):
         run("UPDATE users SET last_login = ? WHERE id = ?", (now_s(), u["id"]))
+        with _fails_lock:
+            _fails.pop(f"u:{u['username'].lower()}", None)
         return u
+    _fail(f"u:{(username or '').strip().lower()}")
+    if ip:
+        _fail(f"ip:{ip}")
     return None
 
 
