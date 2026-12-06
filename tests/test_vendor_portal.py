@@ -116,3 +116,48 @@ def test_set_password_command(tmp_path):
     out = subprocess.run([sys.executable, "run.py", "--set-password", "admin", "secret6"], capture_output=True,
                          text=True, env=env, timeout=60)
     assert out.returncode == 0 and "Password set for 'admin'" in out.stdout
+
+
+def test_access_password_on_vendor_and_customer_pages(app, client, staff, case):
+    from app.services import portal
+
+    tok = VP.token_for(case["dell"])
+    commit()
+    r = staff.post(f"/vendors/{case['dell']}/portal", data={"action": "password", "access_password": "dell01"},
+                   follow_redirects=True)
+    assert b"Vendor access password set" in r.data
+    page = client.get(f"/v/{tok}")
+    assert page.status_code == 401 and b"access password" in page.data and b"DLV1" not in page.data
+    # a vendor action without the password is refused too
+    client.post(f"/v/{tok}", data={"rma_id": case["rid"], "action": "accept", "vendor_rma_no": "X1"})
+    assert not V.get(case["rid"])["vendor_rma_no"]
+    assert b"Wrong password" in client.post(f"/v/{tok}", data={"action": "unlock", "access_password": "nope"}).data
+    client.post(f"/v/{tok}", data={"action": "unlock", "access_password": "dell01"})
+    assert b"DLV1" in client.get(f"/v/{tok}").data
+    with pytest.raises(ValueError):
+        from app.services import access
+
+        access.set_password("vendor", case["dell"], "abc")  # shorter than 6
+    cid = T.get(case["tid"])["customer_id"]
+    ptok = portal.token_for(cid)
+    commit()
+    staff.post(f"/customers/{cid}/portal", data={"action": "password", "access_password": "priya9"})
+    assert client.get(f"/p/{ptok}").status_code == 401
+    client.post(f"/p/{ptok}", data={"action": "unlock", "access_password": "priya9"})
+    assert b"Hello Priya" in client.get(f"/p/{ptok}").data
+    staff.post(f"/customers/{cid}/portal", data={"action": "no_password"})
+    from app.db import one as _one
+
+    assert _one("SELECT portal_password_hash h FROM customers WHERE id = ?", (cid,))["h"] is None
+
+
+def test_access_password_locks_after_wrong_tries(app, client, case):
+    from app.services import access
+
+    tok = VP.token_for(case["dell"])
+    access.set_password("vendor", case["dell"], "dell01")
+    commit()
+    for _ in range(U.MAX_FAILS):
+        client.post(f"/v/{tok}", data={"action": "unlock", "access_password": "bad"})
+    r = client.post(f"/v/{tok}", data={"action": "unlock", "access_password": "dell01"})
+    assert b"Too many wrong tries" in r.data

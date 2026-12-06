@@ -25,9 +25,28 @@ def _private(resp):
     return resp
 
 
+def _gate(rec, token, who):
+    """Ask for the access password if the shop set one. Returns a response to send, or None to carry on."""
+    from ..services import access
+
+    if access.unlocked(rec, token):
+        return None
+    msg = None
+    if request.method == "POST" and request.form.get("action") == "unlock":
+        res = access.try_unlock(rec, token, request.form.get("access_password"), request.remote_addr)
+        if res == "ok":
+            commit()
+            return redirect(request.path)
+        msg = "Too many wrong tries - wait 15 minutes" if res == "locked" else "Wrong password"
+    return render_template("portal_password.html", who=who, msg=msg), 401
+
+
 @bp.route("/p/<token>", methods=["GET", "POST"])
 def home(token):
     c = _customer(token)
+    gate = _gate(c, token, c["name"])
+    if gate:
+        return gate
     if request.method == "POST":
         f, action = request.form, request.form.get("action")
         try:
@@ -82,6 +101,9 @@ def home(token):
 @bp.get("/p/<token>/invoice/<int:iid>")
 def invoice(token, iid):
     c = _customer(token)
+    gate = _gate(c, token, c["name"])
+    if gate:
+        return gate
     inv = one("SELECT i.*, c.name customer, c.gstin cgstin, c.address caddress, c.phone cphone FROM invoices i"
               " JOIN customers c ON c.id = i.customer_id WHERE i.id = ? AND i.customer_id = ?", (iid, c["id"]))
     if not inv:
@@ -113,6 +135,9 @@ def vendor_home(token):
     v = VP.vendor_by_token(token)
     if not v:
         abort(404)
+    gate = _gate(v, token, v["name"])
+    if gate:
+        return gate
     if request.method == "POST":
         try:
             flash(VP.act(v, int(request.form.get("rma_id", 0)), request.form.get("action", ""), request.form))

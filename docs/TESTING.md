@@ -127,6 +127,11 @@ Each party has its own way in. To play each one, use a different browser window:
 11. **Customer**: portal shows the invoice as *paid*; then the ticket is delivered and closed, and the customer is asked for a rating.
 12. **Owner**: **Reports** shows the job, the vendor's turnaround, and the engineer's time.
 
+**Passwords are your choice.** Staff: **Staff logins → Set** (or `run.py --set-password`). Customers and vendors
+use a private link; for extra safety you can also give them an **access password** that you choose: on the customer
+page (*Customer portal → Access password → Set*) or on **Vendors** (*Their RMA page → Set*). They type it once per
+browser. *New link* makes the old link stop working.
+
 For **route 4** (customer goes straight to the brand), choose *Customer goes directly to the service centre* in
 step 3. The vendor then uses *We received the item* and ships straight back to the customer: their page shows the
 customer's address only in that case.

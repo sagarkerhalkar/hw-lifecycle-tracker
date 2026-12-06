@@ -18,7 +18,12 @@
     <td><input type="hidden" name="rma_portal" value="{{ v.rma_portal or '' }}"><input type="hidden" name="address" value="{{ v.address or '' }}"><button class="small">Save</button></td></form>
     <td><form method="post" action="{{ url_for('ui.vendor_portal_link', vid=v.id) }}" style="display:flex;gap:4px">
       <button name="action" value="send" class="small" title="Email them their private link">Send</button>
-      <button name="action" value="show" class="small secondary">Show</button></form></td></tr>
+      <button name="action" value="show" class="small secondary">Show</button>
+      <button name="action" value="rotate" class="small secondary" title="New link - the old one stops working" onclick="return confirm('Make a new link? The old one stops working.')">New</button></form>
+    <form method="post" action="{{ url_for('ui.vendor_portal_link', vid=v.id) }}" style="display:flex;gap:4px;margin-top:4px">
+      <input name="access_password" type="password" placeholder="{{ 'password set - change' if v.portal_password_hash else 'access password' }}" minlength="{{ config.PASSWORD_MIN_LENGTH }}" style="width:130px">
+      <button name="action" value="password" class="small secondary">Set</button>
+      {% if v.portal_password_hash %}<button name="action" value="no_password" class="small secondary" formnovalidate>Remove</button>{% endif %}</form></td></tr>
   {% else %}<tr><td colspan="11" class="muted">No vendors yet - add your distributors below.</td></tr>{% endfor %}</table>
 </div>
 <div class="panel" style="max-width:860px"><h2>Add vendor</h2>

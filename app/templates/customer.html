@@ -7,7 +7,12 @@
 <div class="panel" style="padding:10px 14px"><b>Customer portal</b> <span class="muted">- their devices, warranty, tickets, invoices and payments on one private page</span>
   <form method="post" action="{{ url_for('ui.customer_portal_link', cid=c.id) }}" class="inline" style="display:inline">
     <button name="action" value="send" class="small">Send link</button> <button name="action" value="show" class="small secondary">Show link</button>
-    <button name="action" value="rotate" class="small secondary" onclick="return confirm('Make a new link? The old link will stop working.')">New link</button></form></div>
+    <button name="action" value="rotate" class="small secondary" onclick="return confirm('Make a new link? The old link will stop working.')">New link</button></form>
+  <form method="post" action="{{ url_for('ui.customer_portal_link', cid=c.id) }}" style="display:inline-flex;gap:6px;align-items:center;margin-left:8px">
+    <span class="muted">Access password:</span>{% if c.portal_password_hash %}<span class="badge b-good">set</span>{% else %}<span class="badge">none - link only</span>{% endif %}
+    <input name="access_password" type="password" placeholder="{{ config.PASSWORD_MIN_LENGTH }}+ characters" minlength="{{ config.PASSWORD_MIN_LENGTH }}" style="width:140px">
+    <button name="action" value="password" class="small secondary">Set</button>
+    {% if c.portal_password_hash %}<button name="action" value="no_password" class="small secondary" formnovalidate>Remove</button>{% endif %}</form></div>
 <div class="grid g2">
   <div class="panel">
     <h2>Details</h2>

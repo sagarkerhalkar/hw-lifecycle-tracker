@@ -818,6 +818,18 @@ def vendor_portal_link(vid):
     from ..services import vendor_rma as V
 
     action = request.form.get("action", "show")
+    if action in ("password", "no_password"):
+        from ..services import access
+
+        pw = request.form.get("access_password", "") if action == "password" else ""
+        try:
+            access.set_password("vendor", vid, pw)
+        except ValueError as exc:
+            get_db_rollback()
+            flash(str(exc))
+            return redirect(url_for("ui.vendors"))
+        return _done("Vendor access password set - tell the vendor" if pw else "Vendor access password removed",
+                     "ui.vendors")
     url = VP.url_for_vendor(vid, rotate=action == "rotate")
     v = V.get_vendor(vid)
     if action in ("send", "rotate"):

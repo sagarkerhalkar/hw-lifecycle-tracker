@@ -54,6 +54,8 @@ MIGRATIONS = [
     ("customers", "portal_token", "TEXT"),
     ("products", "reorder_level", "INTEGER NOT NULL DEFAULT 0"),
     ("vendors", "portal_token", "TEXT"),
+    ("customers", "portal_password_hash", "TEXT"),
+    ("vendors", "portal_password_hash", "TEXT"),
 ]
 
 

@@ -51,6 +51,16 @@ def customer_portal_link(cid):
     from ..services import notify
     from ..services import portal as PT
 
+    if request.form.get("action") in ("password", "no_password"):
+        from ..services import access
+
+        pw = request.form.get("access_password", "") if request.form.get("action") == "password" else ""
+        try:
+            access.set_password("customer", cid, pw)
+        except ValueError as exc:
+            return _fail(exc, "ui.customer", cid=cid)
+        return _done("Access password set - tell the customer" if pw else "Access password removed (link only)",
+                     "ui.customer", cid=cid)
     rotate = request.form.get("action") == "rotate"
     url = PT.url_for_customer(cid, rotate=rotate)
     if request.form.get("action") in ("send", "rotate"):
