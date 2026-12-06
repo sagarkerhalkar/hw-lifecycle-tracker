@@ -810,6 +810,26 @@ def vendors():
     return render_template("vendors.html", rows=V.scorecard(), kinds=V.VENDOR_KINDS, suppliers=suppliers)
 
 
+@bp.post("/vendors/<int:vid>/portal")
+@login_required
+def vendor_portal_link(vid):
+    from ..services import notify
+    from ..services import vendor_portal as VP
+    from ..services import vendor_rma as V
+
+    action = request.form.get("action", "show")
+    url = VP.url_for_vendor(vid, rotate=action == "rotate")
+    v = V.get_vendor(vid)
+    if action in ("send", "rotate"):
+        if not v["email"]:
+            commit()
+            flash(f"Add {v['name']}'s email first. Link: {url}")
+            return redirect(url_for("ui.vendors"))
+        notify.vendor_event(v, "vendor_portal_link", {"portal_url": url})
+        return _done(f"RMA page link emailed to {v['email']}", "ui.vendors")
+    return _done(f"{v['name']} RMA page: {url}", "ui.vendors")
+
+
 @bp.get("/rmas")
 @login_required
 def rmas():

@@ -174,6 +174,10 @@ def seed():
     from .services import portal as PT
 
     PT.token_for(clinic)
+    from .services import vendor_portal as VP
+
+    for row in all_("SELECT id FROM vendors"):
+        VP.token_for(row["id"])
 
     # A message from an unknown number
     intake.process({"channel": "telegram", "address": "777888999", "display_name": "Unknown user",

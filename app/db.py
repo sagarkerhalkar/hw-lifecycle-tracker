@@ -53,6 +53,7 @@ MIGRATIONS = [
     ("tickets", "due_date", "TEXT"),
     ("customers", "portal_token", "TEXT"),
     ("products", "reorder_level", "INTEGER NOT NULL DEFAULT 0"),
+    ("vendors", "portal_token", "TEXT"),
 ]
 
 

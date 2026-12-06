@@ -172,6 +172,9 @@ def context(r, **extra):
                expected=r["expected_back"] or "-", dispatched=(r["dispatched_at"] or "-")[:10],
                received=(r["received_back_at"] or "-")[:10], reason=r["reject_reason"] or "-",
                customer_end=r["customer_warranty_end"] or "-", vendor_end=r["vendor_warranty_end"] or "-")
+    from . import vendor_portal
+
+    ctx["portal_url"] = vendor_portal.url_for_vendor(v["id"])
     ctx.update(extra)
     return ctx
 
@@ -270,6 +273,8 @@ def set_status(rid, new_status, note=None, actor="staff", force=False, **fields)
     r = get(rid)
     if not r:
         raise ValueError("RMA not found")
+    if fields.get("replacement_serial"):
+        fields["replacement_serial"] = fields["replacement_serial"].strip().upper()
     if r["route"] == "direct" and r["status"] == "requested" and new_status == "dispatched":
         force = True  # walk-in at the brand's centre: the case number often comes only at the counter
     if not force and new_status not in TRANSITIONS.get(r["status"], []):

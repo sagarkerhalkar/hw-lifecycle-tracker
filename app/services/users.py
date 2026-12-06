@@ -29,7 +29,8 @@ OWNER_ONLY = {"ui.license_page", "ui.branding_page", "ui.users", "ui.region", "u
 MANAGER_UP = {"ui.system", "ui.system_backup", "ui.data_import", "ui.import_template"}  # even viewing
 SERVICE_WRITE = {"ui.ticket_new", "ui.ticket", "ui.ticket_receipt", "ui.shipment_action", "ui.inbox", "ui.rma",
                  "ui.serials_read", "ui.asset_parts", "ui.customers", "ui.run_jobs", "ui.stock", "ui.ticket_assign",
-                 "ui.ticket_timer", "ui.ticket_files", "ui.ticket_sign", "ui.customer_portal_link"}
+                 "ui.ticket_timer", "ui.ticket_files", "ui.ticket_sign", "ui.customer_portal_link",
+                 "ui.vendor_portal_link"}
 SALES_WRITE = {"ui.customers", "ui.customer", "ui.invoice_new", "ui.invoice_cancel", "ui.invoices_import",
                "ui.assign_serials", "ui.contracts", "ui.products", "ui.stock", "ui.serials_read", "ui.asset_parts",
                "ui.ticket_new", "ui.invoice_payment", "ui.customer_portal_link", "ui.ticket_sign", "ui.ticket_files"}
@@ -51,6 +52,16 @@ def allowed(role, endpoint, method):
     if role == "sales":
         return endpoint in SALES_WRITE
     return False  # viewer
+
+
+def min_length():
+    return int(current_app.config.get("PASSWORD_MIN_LENGTH", 6))
+
+
+def _check_password(password):
+    n = min_length()
+    if not password or len(password) < n:
+        raise ValueError(f"Password must be at least {n} characters")
 
 
 def ensure_owner():
@@ -133,8 +144,7 @@ def create(username, password, role="service", name=None, email=None):
     username = (username or "").strip()
     if not username or not password:
         raise ValueError("Username and password are required")
-    if len(password) < 8:
-        raise ValueError("Password must be at least 8 characters")
+    _check_password(password)
     if role not in ROLES:
         raise ValueError("Unknown role")
     if by_name(username):
@@ -164,7 +174,20 @@ def update(uid, role=None, active=None, name=None, email=None):
         (role, None if active is None else int(active), name, email, uid))
 
 
+def reset_login(username, password, role="owner"):
+    """Command-line rescue: set a login's password (creating it as owner if missing), re-activate and unlock it."""
+    _check_password(password)
+    u = by_name(username)
+    if u:
+        set_password(u["id"], password)
+        run("UPDATE users SET active = 1 WHERE id = ?", (u["id"],))
+    else:
+        run("INSERT INTO users(username, name, password_hash, role, created_at) VALUES(?,?,?,?,?)",
+            (username.strip(), username.strip(), generate_password_hash(password), role, now_s()))
+    with _fails_lock:
+        _fails.clear()
+
+
 def set_password(uid, password):
-    if not password or len(password) < 8:
-        raise ValueError("Password must be at least 8 characters")
+    _check_password(password)
     run("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), uid))

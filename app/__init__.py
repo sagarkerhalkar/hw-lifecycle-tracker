@@ -94,6 +94,7 @@ def create_app(overrides=None):
         BACKUP_COPY_TO=env("BACKUP_COPY_TO", ""),
         # Payment reminders: days after the invoice date (0 = off); then weekly, at most 3
         PAYMENT_REMINDER_DAYS=_env_int("PAYMENT_REMINDER_DAYS", 7),
+        PASSWORD_MIN_LENGTH=max(4, _env_int("PASSWORD_MIN_LENGTH", 6)),
         # Commercial licensing: optional online revocation check (works offline without it)
         LICENSE_SERVER_URL=env("LICENSE_SERVER_URL", ""),
         VERSION=__version__,

@@ -99,6 +99,40 @@ Until WhatsApp, Telegram and email are connected, messages are recorded as **dry
 
 ---
 
+## Part B2 - Test as every party: customer, shop, dealer staff, vendor / OEM
+
+Each party has its own way in. To play each one, use a different browser window: a normal window, a **private
+(incognito) window**, and your phone.
+
+| Party | How they use it | How you test it |
+| --- | --- | --- |
+| **Shop owner (you, the dealer)** | Logs in as owner | Normal window, login `admin` |
+| **Shop service engineer** | Logs in with the *service* role | Private window, login `ravi` (password in MY-LOGINS.txt) |
+| **Shop sales / counter** | Logs in with the *sales* role | Another browser (Edge / Chrome), login `meena` |
+| **Customer (client)** | No login: WhatsApp, and their private portal link | **Inbox → bot simulator** for WhatsApp; **Customers → Sharma Clinic → Show link** and open it on your phone |
+| **Vendor / distributor / OEM service centre** | No login: their private RMA page | **Vendors → Dell Service → Show**, open the link in a private window (or **Send** to email it to them) |
+
+### One complete story, played by all parties (20 minutes)
+
+1. **Customer** (bot simulator, from 919822001122): `5CG4401HPX laptop not charging` → gets a ticket number.
+2. **Service engineer** (ravi): opens the ticket → Received and inspected → customer signs → photos → diagnosis.
+3. **Service engineer**: *Send to vendor (RMA)* → vendor *Dell Service* (or HP), route *Via our shop*.
+4. **Vendor** (vendor page, private window): *Accept* with case number `DL-1001`.
+5. **Service engineer**: on the RMA page, add AWB `D12345678` (to the vendor).
+6. **Vendor**: *We received the item* → *Under repair* → *Replaced - new serial* `NEWSN001`.
+7. **Customer** (portal on your phone): sees the ticket moving; the Notification log shows the WhatsApp updates they got.
+8. **Vendor**: *Shipped back* with AWB `D87654321`.
+9. **Owner** (admin): Shipments → mark that AWB *Delivered* (in real life the courier check does it) → the RMA shows *Received back*, and the asset now has serial NEWSN001 with the warranty carried over.
+10. **Sales** (meena): ticket → service invoice if chargeable → record payment by UPI.
+11. **Customer**: portal shows the invoice as *paid*; then the ticket is delivered and closed, and the customer is asked for a rating.
+12. **Owner**: **Reports** shows the job, the vendor's turnaround, and the engineer's time.
+
+For **route 4** (customer goes straight to the brand), choose *Customer goes directly to the service centre* in
+step 3. The vendor then uses *We received the item* and ships straight back to the customer: their page shows the
+customer's address only in that case.
+
+---
+
 ## Part C - Test on your phone
 
 1. Keep the app running on your computer. The window prints a line like `Phones / other PCs: http://192.168.1.20:5000`.
@@ -161,6 +195,16 @@ If the phone cannot connect, allow the app through the Windows firewall when Win
 ---
 
 ## Part E - When something goes wrong
+
+**Forgot a password, or a login is locked?** In PowerShell, in the app folder:
+
+```
+.venv\Scripts\python.exe run.py --set-password admin NewPass1
+```
+
+This works for any login and unlocks it. Then restart the app. Passwords need at least 6 characters
+(`PASSWORD_MIN_LENGTH` in `.env`). After 5 wrong tries, a login waits 15 minutes.
+
 
 | What you see | What to do |
 | --- | --- |

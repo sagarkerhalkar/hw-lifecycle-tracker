@@ -69,6 +69,7 @@ TEAM_TEMPLATES = {
     "backup_failed": "BACKUP FAILED: {error} - open System in the app",
     "product_registered": "{customer} registered {asset} {serial} (bought from {seller}) on the portal - please verify.",
     "staff_feedback": "Feedback from {user} ({kind}) on {page}: {message}",
+    "vendor_portal_update": "{vendor} updated {rma} on their page: {update}",
     "ticket_created": "New ticket {ticket} from {customer} via {channel}: {subject} ({asset}, cover: {coverage})",
     "shipment_stuck": "Shipment stuck: AWB {awb} ({courier}) on ticket {ticket} has no scan for {hours} h. Last: {last_event}",
     "awb_not_found": "AWB {awb} ({courier}) on ticket {ticket} has no tracking data {hours} h after booking - check the number.",
@@ -93,7 +94,9 @@ TEAM_TEMPLATES = {
 
 VENDOR_TEMPLATES = {
     "vendor_reminder": "Reminder from {company}: RMA {vendor_rma} (our ref {rma}) for serial {serial} was sent to you on "
-                       "{dispatched} and was expected back by {expected}. Please share the status.",
+                       "{dispatched} and was expected back by {expected}. Please update the status here: {portal_url}",
+    "vendor_portal_link": "{company} - your RMA page. See every item we have sent you and update each one "
+                          "(case number, received, repaired / replaced, shipped back): {portal_url}  (keep this link private)",
 }
 
 # Customer events that also go by email (documents, money).
@@ -214,7 +217,8 @@ def vendor_event(vendor, event, ctx=None, ticket_id=None, dedupe_key=None):
         return None
     body = render(VENDOR_TEMPLATES, event, ctx)
     return _record_and_send(event, "email", vendor["email"], body, "vendor", None, ticket_id, dedupe_key,
-                            subject=f"RMA reminder - {ctx.get('vendor_rma') or ctx.get('rma')}")
+                            subject=f"RMA reminder - {ctx.get('vendor_rma') or ctx.get('rma')}"
+                            if event == "vendor_reminder" else f"Your RMA page - {_brand()}")
 
 
 def reply(channel, address, text, customer_id=None, ticket_id=None):

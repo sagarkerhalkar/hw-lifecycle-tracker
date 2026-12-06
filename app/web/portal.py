@@ -101,3 +101,29 @@ def invoice(token, iid):
 @bp.get("/p/<token>/robots.txt")
 def robots(token):
     return Response("User-agent: *\nDisallow: /\n", mimetype="text/plain")
+
+
+# ---------- vendor / OEM / service-centre page ----------
+
+@bp.route("/v/<token>", methods=["GET", "POST"])
+def vendor_home(token):
+    from ..services import vendor_portal as VP
+    from ..services import vendor_rma as V
+
+    v = VP.vendor_by_token(token)
+    if not v:
+        abort(404)
+    if request.method == "POST":
+        try:
+            flash(VP.act(v, int(request.form.get("rma_id", 0)), request.form.get("action", ""), request.form))
+            commit()
+        except ValueError as exc:
+            get_db().rollback()
+            flash(str(exc))
+        return redirect(url_for("portal.vendor_home", token=token, all=request.args.get("all")))
+    rows = VP.rmas(v["id"], show_closed=bool(request.args.get("all")))
+    from ..util import today
+
+    return render_template("vendor_portal.html", v=v, token=token, rows=rows, actions=VP.ACTIONS, today_iso=today().isoformat(),
+                           allowed=VP.allowed_actions, labels=V.STATUS_LABELS, cover=V.COVER_TEXT,
+                           show_all=bool(request.args.get("all")))

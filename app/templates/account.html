@@ -5,6 +5,6 @@
 <p class="sub">Login <b>{{ u.username }}</b> · {{ roles[u.role] }}</p>
 <div class="panel" style="max-width:480px"><h2>Change my password</h2>
   <form method="post"><label>Current password</label><input name="current" type="password" required>
-    <label>New password (8+ characters)</label><input name="password" type="password" minlength="8" required>
+    <label>New password ({{ config.PASSWORD_MIN_LENGTH }}+ characters)</label><input name="password" type="password" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required>
     <p><button>Change password</button></p></form></div>
 {% endblock %}

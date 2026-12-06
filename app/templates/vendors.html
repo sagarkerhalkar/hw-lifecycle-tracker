@@ -4,7 +4,7 @@
 <h1>Vendors</h1>
 <p class="sub">Distributors, brand service centres and assemblers you send faulty items to. SLA days set when an item is expected back; overdue RMAs alert the team and remind the vendor by email.</p>
 <div class="panel"><h2>Scorecard</h2>
-  <table><tr><th>Vendor</th><th>Type</th><th>Contact</th><th>SLA</th><th>RMAs</th><th>Open</th><th>Overdue</th><th>Avg turnaround</th><th>Rejected</th><th></th></tr>
+  <table><tr><th>Vendor</th><th>Type</th><th>Contact</th><th>SLA</th><th>RMAs</th><th>Open</th><th>Overdue</th><th>Avg turnaround</th><th>Rejected</th><th></th><th>Their RMA page</th></tr>
   {% for v in rows %}<tr><form method="post"><input type="hidden" name="id" value="{{ v.id }}">
     <td><input name="name" value="{{ v.name }}" style="width:150px"></td>
     <td><select name="kind">{% for k in kinds %}<option {{ 'selected' if k == v.kind }}>{{ k }}</option>{% endfor %}</select></td>
@@ -15,8 +15,11 @@
     <td>{% if v.overdue %}<span class="badge b-bad">{{ v.overdue }}</span>{% else %}0{% endif %}</td>
     <td>{{ '%.1f d'|format(v.tat) if v.tat is not none else '-' }}</td>
     <td>{{ ('%d%%'|format(100 * (v.rejected or 0) / v.total)) if v.total else '-' }}</td>
-    <td><input type="hidden" name="rma_portal" value="{{ v.rma_portal or '' }}"><input type="hidden" name="address" value="{{ v.address or '' }}"><button class="small">Save</button></td></form></tr>
-  {% else %}<tr><td colspan="10" class="muted">No vendors yet - add your distributors below.</td></tr>{% endfor %}</table>
+    <td><input type="hidden" name="rma_portal" value="{{ v.rma_portal or '' }}"><input type="hidden" name="address" value="{{ v.address or '' }}"><button class="small">Save</button></td></form>
+    <td><form method="post" action="{{ url_for('ui.vendor_portal_link', vid=v.id) }}" style="display:flex;gap:4px">
+      <button name="action" value="send" class="small" title="Email them their private link">Send</button>
+      <button name="action" value="show" class="small secondary">Show</button></form></td></tr>
+  {% else %}<tr><td colspan="11" class="muted">No vendors yet - add your distributors below.</td></tr>{% endfor %}</table>
 </div>
 <div class="panel" style="max-width:860px"><h2>Add vendor</h2>
   {% if suppliers %}<p class="muted">Suppliers seen in stock inward but not set up yet: {% for s in suppliers %}<b>{{ s.supplier }}</b>{{ ', ' if not loop.last }}{% endfor %}. Add them with the same name so their serials link automatically.</p>{% endif %}

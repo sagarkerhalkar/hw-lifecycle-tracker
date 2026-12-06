@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>{% include "_head.html" %}<meta name="robots" content="noindex">
+<title>{{ v.name }} · RMAs from {{ company }}</title></head>
+<body><div class="public" style="max-width:1000px">
+  <div class="panel">
+    {% if brand.has_logo %}<img src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}" style="max-height:40px">{% endif %}
+    <h1>{{ v.name }}: items from {{ company }}</h1>
+    <p class="sub">Update each item as it moves. {{ company }} and their customer are told automatically. Your agreed turnaround: <b>{{ v.sla_days }} days</b>.
+      {% if show_all %}<a href="?">Show open only</a>{% else %}<a href="?all=1">Show finished too</a>{% endif %}</p>
+    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+  </div>
+  {% for r in rows %}
+  <div class="panel">
+    <div class="row" style="align-items:start">
+      <div><h2 style="margin:0">{{ r.vendor_rma_no or 'No case number yet' }} <span class="muted" style="font-size:13px">our ref {{ r.number }}</span></h2>
+        <div><b>{{ r.brand or '' }} {{ r.model or '' }}</b> {{ (r.part_type or r.category or '')|upper }} · serial <b>{{ r.serial }}</b></div>
+        <div class="muted">Fault: {{ r.fault or '-' }}</div>
+        <div class="muted">{{ 'Advance replacement (customer already served)' if r.mode == 'advance_replacement' else 'Repair and return' }}
+          · {{ 'Customer brings / ships it to you directly' if r.route == 'direct' else 'Sent by ' ~ company }}
+          · return to <b>{{ 'the customer directly' if r.return_to == 'customer' else company }}</b></div>
+        {% if r.return_to == 'customer' and r.cust_name %}<div style="margin-top:4px"><b>Ship back to:</b> {{ r.cust_name }}, {{ r.cust_address or '' }} {{ r.cust_phone or '' }}</div>{% endif %}
+        <div class="muted" style="font-size:12px">Purchase / warranty from us: {{ r.vendor_warranty_end or 'not recorded' }}{% if r.purchase_ref %} · invoice {{ r.purchase_ref }}{% endif %}</div></div>
+      <div style="text-align:right;flex:0 0 220px"><span class="badge {{ 'b-bad' if r.expected_back and r.expected_back < today_iso and r.status in ('dispatched','at_vendor','in_repair') else '' }}">{{ labels.get(r.status, r.status) }}</span>
+        <div class="muted" style="font-size:12px">sent {{ (r.dispatched_at or '-')[:10] }} · due back {{ r.expected_back or '-' }}</div></div>
+    </div>
+    {% set acts = allowed(r) %}
+    {% if r.status not in ('closed', 'received_back', 'delivered_to_customer', 'credited') %}
+    <form method="post" class="row" style="align-items:end;margin-top:8px;flex-wrap:wrap">
+      <input type="hidden" name="rma_id" value="{{ r.id }}">
+      <div><label>Update</label><select name="action" onchange="this.form.querySelectorAll('[data-for]').forEach(e => e.style.display = e.dataset.for.split(' ').includes(this.value) ? '' : 'none')">
+        {% for a in acts %}<option value="{{ a }}">{{ actions[a] }}</option>{% endfor %}</select></div>
+      <div data-for="accept" style="{{ '' if acts[0] == 'accept' else 'display:none' }}"><label>Your RMA / case no.</label><input name="vendor_rma_no"></div>
+      <div data-for="replaced" style="display:none"><label>New serial number</label><input name="replacement_serial"></div>
+      <div data-for="rejected" style="{{ '' if acts[0] == 'rejected' else 'display:none' }}"><label>Reason</label><input name="reject_reason" placeholder="e.g. physical damage"></div>
+      <div data-for="ship_back" style="{{ '' if acts[0] == 'ship_back' else 'display:none' }}"><label>AWB / docket no.</label><input name="awb"></div>
+      <div data-for="ship_back" style="{{ '' if acts[0] == 'ship_back' else 'display:none' }}"><label>Courier</label><input name="courier" placeholder="Blue Dart, DTDC..."></div>
+      <div><label>Note (optional)</label><input name="note"></div>
+      <div style="flex:0"><button>Save</button></div>
+    </form>{% endif %}
+  </div>
+  {% else %}<div class="panel"><p class="muted">Nothing open right now. Thank you!</p></div>{% endfor %}
+  <p class="muted" style="text-align:center;font-size:12px">Private page for {{ v.name }} - do not share this link. Questions: {{ brand.support_phone or brand.support_email or company }}</p>
+</div></body></html>

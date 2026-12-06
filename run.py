@@ -54,9 +54,20 @@ def main():
     p.add_argument("--backup", action="store_true", help="make a backup now and exit")
     p.add_argument("--restore", metavar="FILE", help="restore a backup (.db.gz) and exit - stop the running app first")
     p.add_argument("--check", action="store_true", help="run the self-check, print it and exit")
+    p.add_argument("--set-password", nargs=2, metavar=("LOGIN", "PASSWORD"),
+                   help="set a login's password (creates an owner login if it does not exist) and exit")
     a = p.parse_args()
 
     app = create_app()
+    if a.set_password:
+        from app.db import commit
+        from app.services import users
+
+        with app.app_context():
+            users.reset_login(*a.set_password)
+            commit()
+        print(f"Password set for '{a.set_password[0]}'. Log in with it now (restart the app if it is running).")
+        return
     if a.backup or a.restore or a.check:
         from app.services import backup, system
 
