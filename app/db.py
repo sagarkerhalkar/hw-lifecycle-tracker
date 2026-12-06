@@ -56,6 +56,10 @@ MIGRATIONS = [
     ("vendors", "portal_token", "TEXT"),
     ("customers", "portal_password_hash", "TEXT"),
     ("vendors", "portal_password_hash", "TEXT"),
+    ("vendor_rmas", "replacement_warranty", "TEXT"),
+    ("vendor_rmas", "replacement_warranty_months", "INTEGER"),
+    ("users", "phone", "TEXT"),
+    ("shipments", "sent_by", "TEXT"),
 ]
 
 

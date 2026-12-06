@@ -46,6 +46,9 @@ def summary(start, end):
     s["top_customers"] = all_("SELECT c.name, count(*) n, SUM(i.total) total FROM invoices i JOIN customers c ON c.id = i.customer_id"
                               " WHERE i.status != 'cancelled' AND i.invoice_date BETWEEN ? AND ? GROUP BY c.id"
                               " ORDER BY total DESC LIMIT 10", (start, end))
+    from . import costing
+
+    s["repair_costing"] = costing.totals(start, end)
     s["ratings"] = one("SELECT count(*) n, AVG(CAST(substr(note, 18, 1) AS INTEGER)) avg FROM ticket_events"
                        " WHERE note LIKE 'Customer rating: _/5' AND created_at BETWEEN ? AND ?", (start, e))
     return s

@@ -7,6 +7,53 @@ Every faulty item is tracked on two linked records:
 
 This works for any item or part: RAM, SSD, HDD, GPU, CPU, motherboard, PSU, battery, display, keyboard, monitor, printer, UPS, laptop or desktop. Both records carry a date for every stage, and both warranties are compared side by side. Every courier leg is tracked, including couriers with no API (AWB or receipt photo).
 
+## The shop's own flow: the customer couriers the item and sends the docket number
+
+This is the main flow. The four routes below are what the shop can choose after the item arrives.
+
+```mermaid
+sequenceDiagram
+    participant Cu as Customer
+    participant App as App (WhatsApp bot + tracking)
+    participant Sh as Shop (engineer + owner)
+    participant OEM as OEM service centre
+    Note over Cu,Sh: Sale: serial and warranty recorded (assembled CPU: every part's serial too)
+    Cu->>App: Complaint on WhatsApp / Telegram (serial or choose device)
+    App-->>Cu: Ticket TKT, warranty status, where to courier it, "send DOCKET <no>"
+    alt Assembled CPU, or any item to the shop
+        Cu->>App: DOCKET 1234567890
+        App-->>Sh: Customer sent it, docket tracked (engineer + owner)
+        App->>App: Track courier automatically
+        App-->>Cu: Delivered at the shop
+        App-->>Sh: Delivered at the shop (engineer + owner)
+        Sh->>Sh: Repair (same serial) or replace (new serial + warranty rule)
+    else Brand laptop sent directly to the OEM
+        Cu->>App: DOCKET 1234567890 OEM
+        App->>OEM: RMA opened (route direct), docket tracked
+        App-->>Cu: Delivered to the OEM
+        App-->>Sh: Delivered to the OEM (engineer + owner)
+        OEM->>App: On their page: repaired / replaced (new serial, warranty), charge if any
+    end
+    App-->>Cu: Repaired or replaced, warranty status, cost if not covered (estimate, approval)
+    Sh->>Cu: Courier back (or OEM ships back): docket tracked
+    App-->>Cu: Delivered - confirm YES / NO, warranty status
+    App-->>Sh: Delivered back to the customer (engineer + owner)
+    Note over Sh: Ticket shows cover, our cost, invoiced, paid, margin
+```
+
+| Step | What the customer sends / sees | What the shop sees | In the app |
+| --- | --- | --- | --- |
+| Complaint | Ticket number, warranty status, where to courier it, how to send the docket | New ticket | Inbox, Tickets |
+| Sent to shop | `DOCKET 1234567890` → "We are tracking it" | Alert to the assigned engineer and the owner | Shipment (customer → shop) |
+| Sent to OEM (brand items only) | `DOCKET 1234567890 OEM` → "We are tracking it to Dell Service Centre" | Alert; vendor RMA opened by itself (route 4) | Vendor RMA, shipment (customer → OEM) |
+| Delivered | "Received at our shop" or "Delivered to Dell" | Alert to engineer and owner | Ticket *Received* / RMA *Received by vendor* |
+| Decision | Repaired (same serial) or replaced (new serial) with its warranty | Shop: ticket status; OEM: their own page | Warranty rule: carry over / N months / longer / none |
+| Not covered | Estimate → APPROVE / DECLINE → invoice → pay by UPI | Costing panel: cost, invoiced, paid, margin | Ticket → Warranty & costing |
+| Back to customer | Docket and live tracking; "Delivered - confirm" | Alert to engineer and owner when delivered | Shipment (shop → customer, or OEM → customer) |
+
+**Warranty after a replacement** is chosen each time: the remaining warranty carries over; a new warranty of N
+months; whichever is longer; or not covered (out-of-warranty replacement). AMC contracts move to the new unit.
+
 ## The four routes
 
 ```mermaid

@@ -31,7 +31,7 @@ STATUS_LABELS = {
 }
 
 TRANSITIONS = {
-    "new": ["pickup_scheduled", "received", "sent_to_oem", "cancelled"],
+    "new": ["pickup_scheduled", "in_transit", "received", "sent_to_oem", "cancelled"],
     "pickup_scheduled": ["in_transit", "received", "cancelled"],
     "in_transit": ["received"],
     "received": ["diagnosed", "sent_to_oem"],
@@ -87,6 +87,7 @@ def context(t, **extra):
         "customer": customer["name"] if customer else "unknown customer",
         "channel": t["channel"], "sla_due": t["sla_due"], "oem_rma": t["oem_rma"] or "-",
         "amount": money(t["quote_amount"]) if t["quote_amount"] else "-",
+        "warranty": A.warranty_text(t["replacement_asset_id"] or t["asset_id"]),
     }
     ctx.update(extra)
     return ctx
@@ -146,8 +147,9 @@ def set_status(ticket_id, new_status, note=None, actor="staff", force=False, **f
     if new_status == "replaced":
         new_serial = fields.pop("new_serial", None)
         done_id = fields.get("replacement_asset_id") or t["replacement_asset_id"]
+        rule, months = fields.pop("warranty_rule", None) or "carry", fields.pop("warranty_months", None)
         if new_serial and t["asset_id"]:
-            fields["replacement_asset_id"] = A.replace_asset(t["asset_id"], new_serial, actor, ticket_id)
+            fields["replacement_asset_id"] = A.replace_asset(t["asset_id"], new_serial, actor, ticket_id, rule, months)
             extra["new_serial"] = new_serial.upper()
         elif done_id:  # already swapped (vendor RMA or advance replacement from stock)
             extra["new_serial"] = A.get_asset(done_id)["serial"]

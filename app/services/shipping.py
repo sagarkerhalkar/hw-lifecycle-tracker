@@ -169,12 +169,16 @@ def _on_status_change(s, status, description):
     if s["direction"] == "pickup":
         if status in ("picked_up", "in_transit") and t["status"] == "pickup_scheduled":
             _try_status(t["id"], "in_transit", f"Courier: {STATUSES[status]}")
-        if status == "delivered" and t["status"] in ("pickup_scheduled", "in_transit"):
-            _try_status(t["id"], "received", "Delivered at service centre (courier scan)")
+        if status == "delivered" and t["status"] in ("new", "pickup_scheduled", "in_transit"):
+            _try_status(t["id"], "received", "Delivered at our shop (courier scan)")
+            notify.staff_event("arrived_at_shop", T.context(T.get(t["id"]), awb=s["awb"]), t["id"],
+                               dedupe_key=f"atshop:{s['id']}")
             return
     if s["direction"] == "return" and status == "delivered":
         _try_status(t["id"], "delivered", "Delivered to customer (courier scan)")
         set_delivery_confirmation(t, s)
+        notify.staff_event("delivered_back", T.context(T.get(t["id"]), awb=s["awb"]), t["id"],
+                           dedupe_key=f"dback:{s['id']}")
         return
     if status in ("picked_up", "out_for_delivery", "failed_attempt", "rto"):
         notify.customer_event(t["customer_id"], "shipment_update", ctx, t["id"], dedupe_key=f"sh:{s['id']}:{status}")

@@ -181,7 +181,7 @@ def context(r, **extra):
 
 def create(asset_id, vendor_id, ticket_id=None, fault=None, mode="repair_return", vendor_rma_no=None,
            sla_days=None, purchase_date=None, purchase_ref=None, vendor_months=None, advance_serial=None,
-           actor="staff", route="via_shop", return_to=None):
+           actor="staff", route="via_shop", return_to=None, customer_message=True):
     """Raise an RMA with a vendor for one faulty unit or part."""
     if route not in ("via_shop", "direct"):
         raise ValueError("Route must be via_shop or direct")
@@ -223,7 +223,7 @@ def create(asset_id, vendor_id, ticket_id=None, fault=None, mode="repair_return"
         notify.customer_event(t["customer_id"], "data_consent", T.context(t), ticket_id, dedupe_key=f"consent:{rid}")
     if vendor_rma_no:
         set_status(rid, "approved", f"Vendor RMA number {vendor_rma_no}", actor)
-    if route == "direct" and ticket_id:
+    if route == "direct" and ticket_id and customer_message:
         t = T.get(ticket_id)
         notify.customer_event(t["customer_id"], "direct_service", T.context(
             t, vendor=v["name"], vendor_address=v["address"] or "", vendor_phone=f"({v['phone']})" if v["phone"] else "",
@@ -239,11 +239,13 @@ def create(asset_id, vendor_id, ticket_id=None, fault=None, mode="repair_return"
 def _replace_for_customer(r, new_serial, source, actor):
     """Put a new unit / part in the customer's hands in place of the RMA item. Returns the new asset id."""
     a = A.get_asset(r["asset_id"])
+    rule, months = r["replacement_warranty"] or "carry", r["replacement_warranty_months"]
     if a["parent_asset_id"]:
+        part_rule = {"carry": "inherit", "longer": "inherit", "fresh": "months", "none": "parent"}[rule]
         return A.replace_part(a["parent_asset_id"], new_serial, a["part_type"], old_part_id=a["id"], source=source,
-                              warranty_rule="inherit", ticket_id=r["ticket_id"], actor=actor,
+                              warranty_rule=part_rule, months=months, ticket_id=r["ticket_id"], actor=actor,
                               note=f"Vendor RMA {r['number']}")
-    return A.replace_asset(a["id"], new_serial, actor, r["ticket_id"])
+    return A.replace_asset(a["id"], new_serial, actor, r["ticket_id"], rule, months)
 
 
 def _advance_replace(r, stock_serial, actor):
@@ -275,6 +277,11 @@ def set_status(rid, new_status, note=None, actor="staff", force=False, **fields)
         raise ValueError("RMA not found")
     if fields.get("replacement_serial"):
         fields["replacement_serial"] = fields["replacement_serial"].strip().upper()
+    if fields.get("replacement_warranty"):
+        if fields["replacement_warranty"] not in A.REPLACEMENT_WARRANTY:
+            raise ValueError("Unknown warranty rule for the replacement")
+        if fields["replacement_warranty"] in ("fresh", "longer") and not fields.get("replacement_warranty_months"):
+            raise ValueError("Enter the warranty months for the replacement")
     if r["route"] == "direct" and r["status"] == "requested" and new_status == "dispatched":
         force = True  # walk-in at the brand's centre: the case number often comes only at the counter
     if not force and new_status not in TRANSITIONS.get(r["status"], []):
@@ -449,10 +456,19 @@ def on_shipment(s, status):
     r = get(s["vendor_rma_id"])
     if s["direction"] in ("to_oem", "customer_to_vendor") and r["status"] == "dispatched":
         set_status(r["id"], "at_vendor", "Courier: delivered to the service centre", "tracking")
+        if r["ticket_id"]:
+            t = T.get(r["ticket_id"])
+            ctx = T.context(t, vendor=get_vendor(r["vendor_id"])["name"], awb=s["awb"])
+            if s["direction"] == "customer_to_vendor":
+                notify.customer_event(t["customer_id"], "arrived_at_oem", ctx, t["id"], dedupe_key=f"atoem:{s['id']}")
+            notify.staff_event("arrived_at_oem", ctx, t["id"], dedupe_key=f"atoem:{s['id']}")
     if s["direction"] == "from_oem" and r["status"] == "returning":
         set_status(r["id"], "received_back", "Courier: delivered back to our shop", "tracking")
     if s["direction"] == "vendor_to_customer" and r["status"] == "returning":
         set_status(r["id"], "delivered_to_customer", "Courier: delivered to the customer", "tracking")
+        if r["ticket_id"]:
+            notify.staff_event("delivered_back", T.context(T.get(r["ticket_id"]), awb=s["awb"]), r["ticket_id"],
+                               dedupe_key=f"dback:{s['id']}")
 
 
 # ---------- scheduled checks ----------

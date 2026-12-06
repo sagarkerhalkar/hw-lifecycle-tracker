@@ -31,6 +31,11 @@
         {% for a in acts %}<option value="{{ a }}">{{ actions[a] }}</option>{% endfor %}</select></div>
       <div data-for="accept" style="{{ '' if acts[0] == 'accept' else 'display:none' }}"><label>Your RMA / case no.</label><input name="vendor_rma_no"></div>
       <div data-for="replaced" style="display:none"><label>New serial number</label><input name="replacement_serial"></div>
+      <div data-for="replaced" style="display:none"><label>Warranty on the new unit</label><select name="replacement_warranty">
+        <option value="carry">Remaining warranty carries over</option><option value="longer">Remaining or N months, whichever is longer</option>
+        <option value="fresh">New warranty of N months</option><option value="none">Not covered</option></select></div>
+      <div data-for="replaced" style="display:none"><label>Months</label><input name="replacement_warranty_months" type="number" min="1" style="width:80px"></div>
+      <div data-for="repaired replaced rejected" style="{{ '' if acts[0] in ('repaired','rejected') else 'display:none' }}"><label>Your charge to {{ company }} (if not under warranty)</label><input name="charge" type="number" step="0.01" min="0" style="width:140px"></div>
       <div data-for="rejected" style="{{ '' if acts[0] == 'rejected' else 'display:none' }}"><label>Reason</label><input name="reject_reason" placeholder="e.g. physical damage"></div>
       <div data-for="ship_back" style="{{ '' if acts[0] == 'ship_back' else 'display:none' }}"><label>AWB / docket no.</label><input name="awb"></div>
       <div data-for="ship_back" style="{{ '' if acts[0] == 'ship_back' else 'display:none' }}"><label>Courier</label><input name="courier" placeholder="Blue Dart, DTDC..."></div>

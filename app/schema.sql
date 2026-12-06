@@ -418,3 +418,15 @@ CREATE TABLE IF NOT EXISTS feedback (
     message TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+-- What a repair costs us (parts, OEM / vendor charge, courier, labour) - compared with what the customer pays
+CREATE TABLE IF NOT EXISTS ticket_costs (
+    id INTEGER PRIMARY KEY,
+    ticket_id INTEGER NOT NULL REFERENCES tickets(id),
+    kind TEXT NOT NULL DEFAULT 'other',       -- parts | oem | courier | labour | other
+    amount REAL NOT NULL,
+    note TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_costs_ticket ON ticket_costs(ticket_id);

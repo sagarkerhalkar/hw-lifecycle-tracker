@@ -112,20 +112,40 @@ Each party has its own way in. To play each one, use a different browser window:
 | **Customer (client)** | No login: WhatsApp, and their private portal link | **Inbox → bot simulator** for WhatsApp; **Customers → Sharma Clinic → Show link** and open it on your phone |
 | **Vendor / distributor / OEM service centre** | No login: their private RMA page | **Vendors → Dell Service → Show**, open the link in a private window (or **Send** to email it to them) |
 
-### One complete story, played by all parties (20 minutes)
+### Your story, played by all parties (20 minutes)
 
-1. **Customer** (bot simulator, from 919822001122): `5CG4401HPX laptop not charging` → gets a ticket number.
-2. **Service engineer** (ravi): opens the ticket → Received and inspected → customer signs → photos → diagnosis.
-3. **Service engineer**: *Send to vendor (RMA)* → vendor *Dell Service* (or HP), route *Via our shop*.
-4. **Vendor** (vendor page, private window): *Accept* with case number `DL-1001`.
-5. **Service engineer**: on the RMA page, add AWB `D12345678` (to the vendor).
-6. **Vendor**: *We received the item* → *Under repair* → *Replaced - new serial* `NEWSN001`.
-7. **Customer** (portal on your phone): sees the ticket moving; the Notification log shows the WhatsApp updates they got.
-8. **Vendor**: *Shipped back* with AWB `D87654321`.
-9. **Owner** (admin): Shipments → mark that AWB *Delivered* (in real life the courier check does it) → the RMA shows *Received back*, and the asset now has serial NEWSN001 with the warranty carried over.
-10. **Sales** (meena): ticket → service invoice if chargeable → record payment by UPI.
-11. **Customer**: portal shows the invoice as *paid*; then the ticket is delivered and closed, and the customer is asked for a rating.
-12. **Owner**: **Reports** shows the job, the vendor's turnaround, and the engineer's time.
+Use the bot simulator (**Inbox**) as the customer's WhatsApp, from number **919822001122** (Sharma Clinic). First give
+ravi a WhatsApp number or email in **Staff logins**, and yourself an email, so you can see who gets the alerts.
+
+**A. Assembled CPU or any item → shop**
+
+1. **Customer**: `ASM24001 PC not starting` (the demo assembled CPU). The reply has the ticket number, the warranty
+   status, where to courier it and "send DOCKET". No OEM option: we assembled it.
+2. **Owner**: open the ticket → *Assigned to* ravi.
+3. **Customer**: `DOCKET 1234567890123 TKT-000xx` (the ticket number from step 1 - needed because the demo customer
+   has more than one open ticket) → "We are tracking docket ...". The ticket shows *In transit*; ravi and you
+   get an alert.
+4. **Owner**: Shipments → that docket → *Delivered* (the courier check does this by itself in real use) → the
+   ticket becomes *Received*. The customer gets "received at our shop"; ravi and you get "delivered at our shop".
+5. **Engineer (ravi)**: Diagnosed → **Repaired** (same serial) *or* **Replaced** (new serial + warranty rule).
+   The customer gets the result with the warranty status.
+6. **Not covered?** Diagnosed → Waiting for approval with an estimate → the customer replies `APPROVE TKT-...` →
+   service invoice → payment. Add your costs in **Warranty & costing**.
+7. **Engineer**: Shipments → book the return courier with its docket → mark it *Delivered* → the customer is asked to
+   confirm; ravi and you get "delivered back to the customer".
+
+**B. Brand laptop → directly to the OEM**
+
+1. **Customer**: `5CG4401HPX screen flickering` (a brand laptop). The reply also offers "send it directly to the
+   brand's service centre".
+2. **Customer**: `DOCKET 7788990011 OEM TKT-000yy` → a vendor RMA is opened by itself (route 4) and tracked.
+3. **Owner**: mark the docket *Delivered* → the RMA shows *Received by vendor*; the customer gets "delivered to HP";
+   ravi and you get an alert.
+4. **OEM** (Vendors → their row → *Show* → open in a private window): *Under repair* → *Replaced* with the new
+   serial and the warranty, or *Repaired*, plus their charge if not covered → *Shipped back* with a docket.
+5. **Owner**: mark that docket *Delivered* → the ticket is *Delivered*, the laptop has its new serial and warranty,
+   and the customer, ravi and you are told.
+6. **Owner**: **Reports** → Repair costing shows cost, income and margin.
 
 **Passwords are your choice.** Staff: **Staff logins → Set** (or `run.py --set-password`). Customers and vendors
 use a private link; for extra safety you can also give them an **access password** that you choose: on the customer

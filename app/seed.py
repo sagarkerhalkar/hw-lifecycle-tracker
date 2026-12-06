@@ -145,6 +145,15 @@ def seed():
     S.record_event(sid, "delivered", "Delivered to HP Service Centre, MG Road")
     V.set_status(rid, "in_repair", "Display panel ordered by HP", "demo")
 
+    # An assembled CPU sold to Sharma Clinic: we know every part's serial
+    invoicing.create_invoice(clinic, [{"brand": "Assembled", "model": "Core i5 Office PC", "category": "desktop", "qty": 1,
+                                       "unit_price": 46000, "serials": "ASM24001", "warranty_months": 36}],
+                             (d - timedelta(days=120)).isoformat())
+    asm = A.get_asset_by_serial("ASM24001")
+    A.add_component(asm["id"], "ram", "Kingston", "16GB DDR4 3200", "KVR16G3200A1", 36, source="demo")
+    A.add_component(asm["id"], "ssd", "Samsung", "980 500GB NVMe", "S64DNX0T500001", 60, source="demo")
+    A.add_component(asm["id"], "psu", "Antec", "VP550", "ANT550VP0001", 36, source="demo")
+
     # Staff logins (the owner comes from ADMIN_USER / ADMIN_PASSWORD)
     from .services import users as U
 

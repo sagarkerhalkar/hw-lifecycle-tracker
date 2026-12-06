@@ -103,7 +103,10 @@ def act(vendor, rid, action, form):
         serial = (form.get("replacement_serial") or "").strip()
         if not serial:
             raise ValueError("Enter the serial number of the replacement")
-        V.set_status(rid, "replaced", note or f"Replaced with {serial.upper()}", who, replacement_serial=serial)
+        rule = form.get("replacement_warranty") or "carry"
+        months = int(form.get("replacement_warranty_months") or 0) or None
+        V.set_status(rid, "replaced", note or f"Replaced with {serial.upper()}", who, replacement_serial=serial,
+                     replacement_warranty=rule, replacement_warranty_months=months)
         msg = f"Replacement {serial.upper()} recorded"
     elif action == "rejected":
         reason = (form.get("reject_reason") or "").strip()
@@ -126,6 +129,12 @@ def act(vendor, rid, action, form):
     else:  # in_repair, repaired
         V.set_status(rid, action, note or V.STATUS_LABELS[action], who)
         msg = V.STATUS_LABELS[action]
+    charge = (form.get("charge") or "").strip()
+    if charge and action in ("repaired", "replaced", "rejected") and r["ticket_id"]:
+        from . import costing
+
+        costing.add_cost(r["ticket_id"], "oem", charge, f"{vendor['name']} charge on {r['number']}", who)
+        msg += f"; charge {charge} recorded"
     notify.team_event("vendor_portal_update", {"vendor": vendor["name"], "rma": r["number"],
                                                "update": msg + (f" - {note}" if note and action != "note" else "")},
                       r["ticket_id"])

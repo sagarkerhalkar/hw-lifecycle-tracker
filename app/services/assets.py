@@ -233,6 +233,19 @@ def add_warranty(asset_id, wtype, start, months=None, end=None, source=None, con
     return wid
 
 
+def warranty_text(asset_id):
+    """Plain words for a customer: what covers this unit today and until when."""
+    if not asset_id:
+        return "not known"
+    cov = coverage_on(asset_id)
+    end = warranty_end_date(asset_id)
+    if cov == "chargeable":
+        return f"not covered (ended {end.isoformat()})" if end else "not covered"
+    labels = {"amc": "AMC", "extended": "extended warranty", "oem": "manufacturer warranty", "part": "part warranty",
+              "dealer": "dealer warranty"}
+    return f"{labels.get(cov, cov)} until {end.isoformat()}" if end else labels.get(cov, cov)
+
+
 def warranties_for(asset_id):
     return all_("SELECT * FROM warranties WHERE asset_id = ? ORDER BY start_date", (asset_id,))
 
@@ -262,11 +275,25 @@ def coverage_on(asset_id, on=None):
     return "chargeable"
 
 
-def replace_asset(old_asset_id, new_serial, actor="staff", ticket_id=None):
-    """Swap a whole unit: the new serial inherits remaining warranties and contracts; the old one is closed.
+REPLACEMENT_WARRANTY = {
+    "carry": "Remaining warranty carries over",
+    "longer": "Remaining warranty, or N months - whichever is longer",
+    "fresh": "New warranty of N months from today",
+    "none": "Not covered (out-of-warranty replacement)",
+}
+
+
+def replace_asset(old_asset_id, new_serial, actor="staff", ticket_id=None, warranty="carry", months=None):
+    """Swap a whole unit: the new serial gets warranty by the chosen rule (REPLACEMENT_WARRANTY); contracts (AMC)
+    move to it; the old one is closed.
 
     The new serial can be a unit from our stock (advance replacement) or one sent by the vendor.
     """
+    warranty = warranty or "carry"
+    if warranty not in REPLACEMENT_WARRANTY:
+        raise ValueError("Unknown warranty rule for the replacement")
+    if warranty in ("fresh", "longer") and not months:
+        raise ValueError("Enter the warranty months for the replacement")
     old = one("SELECT * FROM assets WHERE id = ?", (old_asset_id,))
     new_serial = new_serial.strip().upper()
     stock = get_asset_by_serial(new_serial)
@@ -288,17 +315,33 @@ def replace_asset(old_asset_id, new_serial, actor="staff", ticket_id=None):
              old["parent_asset_id"], old["slot"], "replacement", now_s()),
         )
     t = today().isoformat()
-    for w in warranties_for(old_asset_id):
-        if w["end_date"] >= t:
-            start = max(w["start_date"], t)
-            add_warranty(new_id, w["type"], start, end=w["end_date"], source="replacement",
-                         contract_id=w["contract_id"], notes=f"Inherited from {old['serial']}")
+    if stock:  # a stock unit may carry its own record from goods inward - the rule below decides its cover
+        run("DELETE FROM warranties WHERE asset_id = ? AND contract_id IS NULL", (new_id,))
+    carried_end = None
+    if warranty in ("carry", "longer"):
+        for w in warranties_for(old_asset_id):
+            if w["end_date"] >= t:
+                start = max(w["start_date"], t)
+                add_warranty(new_id, w["type"], start, end=w["end_date"], source="replacement",
+                             contract_id=w["contract_id"], notes=f"Inherited from {old['serial']}")
+                if not w["contract_id"]:
+                    carried_end = max(carried_end or "", w["end_date"])
+    if warranty == "fresh" or (warranty == "longer" and (not carried_end or
+                                                          warranty_end(today(), int(months)).isoformat() > carried_end)):
+        add_warranty(new_id, "oem", t, months=int(months), source="replacement",
+                     notes=f"{months} months from replacement of {old['serial']}")
+    elif warranty == "none":
+        for w in warranties_for(old_asset_id):  # contracts (AMC) still apply to the replaced unit
+            if w["contract_id"] and w["end_date"] >= t:
+                add_warranty(new_id, w["type"], max(w["start_date"], t), end=w["end_date"], source="replacement",
+                             contract_id=w["contract_id"], notes=f"Contract moved from {old['serial']}")
     for c in all_("SELECT contract_id FROM contract_assets WHERE asset_id = ?", (old_asset_id,)):
         run("INSERT OR IGNORE INTO contract_assets(contract_id, asset_id) VALUES(?,?)", (c["contract_id"], new_id))
     run("UPDATE assets SET status = 'replaced', replaced_by_asset_id = ? WHERE id = ?", (new_id, old_asset_id))
     ref = f" (ticket #{ticket_id})" if ticket_id else ""
     asset_event(old_asset_id, "replaced", f"Replaced by {new_serial.upper()}{ref}", actor)
-    asset_event(new_id, "created", f"Replacement for {old['serial']}{ref}; warranty inherited", actor)
+    asset_event(new_id, "created", f"Replacement for {old['serial']}{ref}; warranty: {REPLACEMENT_WARRANTY[warranty]}"
+                + (f" ({months} months)" if warranty in ("fresh", "longer") else ""), actor)
     return new_id
 
 

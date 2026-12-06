@@ -38,6 +38,7 @@ MENU = ("Hi{name}! This is {company} support. You can:\n"
         "- Send STATUS to see your open tickets\n"
         "- Send WARRANTY <serial> to check cover\n"
         "- Send a ticket number (e.g. TKT-00012) for its latest update\n"
+        "- After you courier an item to us, send DOCKET and the number (add OEM if you sent it to the brand)\n"
         "- Send PORTAL for your devices, warranty, invoices and payments")
 
 
@@ -98,6 +99,8 @@ def classify(text):
         return "renew"
     if t.startswith("backup done") or t.startswith("wipe ok"):
         return "consent"
+    if re.match(r"^\s*(docket|awb|courier|tracking|consignment|pod)\b", t):
+        return "docket"
     if t in ("portal", "my devices", "my account", "account", "my invoices", "pay", "payment", "bill") or t.startswith("portal"):
         return "portal"
     if t.startswith("warranty") or "warranty status" in t:
@@ -353,6 +356,10 @@ def _open_or_append(ctx, c, asset, text):
                    channel=ctx["channel"], actor="customer", notify_customer=False)
     t = T.get(tid)
     reply = notify.render(notify.CUSTOMER_TEMPLATES, "ticket_created", T.context(t))
+    if ttype in ("repair", "replacement"):
+        from . import customer_courier
+
+        reply += customer_courier.instructions(t)
     if asset:
         reply += f"\n(Device: {_asset_label(asset)}. If it is a different device, send its serial number.)"
     return {"reply": reply, "ticket_id": tid, "customer_id": c["id"], "intent": "issue"}
@@ -421,5 +428,11 @@ def _continue(state, data, ctx):
 HANDLERS = {
     "greeting": _greeting, "status": _status, "ticket_status": _ticket_status, "approve": _approve,
     "decline": _decline, "renew": _renew, "consent": _consent, "warranty": _warranty, "issue": _issue, "unclear": _unclear,
-    "empty": _unclear, "portal": _portal,
+    "empty": _unclear, "portal": _portal, "docket": lambda ctx: _docket(ctx),
 }
+
+
+def _docket(ctx):
+    from . import customer_courier
+
+    return customer_courier.handle(ctx)

@@ -30,6 +30,29 @@
         <p><button class="secondary">Save inspection</button> <a class="btn secondary" href="{{ url_for('ui.jobsheet', tid=t.id) }}" target="_blank">Print job sheet</a></p></form>
     </div>
     {% if next_statuses %}
+    <div class="panel"><h2>Warranty &amp; costing</h2>
+      <p>Cover on this job: <span class="badge {{ 'b-bad' if costing.chargeable else 'b-good' }}">{{ costing.cover }}</span>
+        · Warranty now: <b>{{ costing.warranty_now }}</b></p>
+      <table>
+        <tr><th>Our cost</th><th style="text-align:right">Amount</th><th></th></tr>
+        {% for c in costs %}<tr><td>{{ cost_kinds[c.kind] }}{% if c.note %} <span class="muted">- {{ c.note }}</span>{% endif %}<br><span class="muted" style="font-size:11px">{{ c.actor }} {{ c.created_at[:16] }}</span></td>
+          <td style="text-align:right">{{ c.amount|money }}</td>
+          <td><form method="post" action="{{ url_for('ui.ticket_costs', tid=t.id) }}"><input type="hidden" name="cost_id" value="{{ c.id }}"><button name="action" value="remove" class="small secondary" title="Remove">&times;</button></form></td></tr>
+        {% else %}<tr><td colspan="3" class="muted">No costs recorded.</td></tr>{% endfor %}
+        <tr><td><b>Total cost to us</b></td><td style="text-align:right"><b>{{ costing.our_cost|money }}</b></td><td></td></tr>
+        <tr><td>Estimate given to customer</td><td style="text-align:right">{{ costing.estimate|money if costing.estimate else '-' }}</td><td></td></tr>
+        <tr><td>Invoiced to customer</td><td style="text-align:right">{{ costing.invoiced|money }}</td><td></td></tr>
+        <tr><td>Paid · Due</td><td style="text-align:right">{{ costing.paid|money }} · {{ costing.due|money }}</td><td></td></tr>
+        <tr><td><b>Margin</b> <span class="muted">(invoiced excl. {{ region.tax_name }} - cost)</span></td>
+          <td style="text-align:right"><b style="color:{{ 'var(--bad, #c0392b)' if costing.margin < 0 else 'inherit' }}">{{ costing.margin|money }}</b></td><td></td></tr>
+      </table>
+      <form method="post" action="{{ url_for('ui.ticket_costs', tid=t.id) }}" class="row" style="align-items:end;margin-top:8px">
+        <input type="hidden" name="action" value="add">
+        <div><label>Add cost</label><select name="kind">{% for k, v in cost_kinds.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div><label>Amount</label><input name="amount" type="number" step="0.01" min="0.01" required style="width:110px"></div>
+        <div><label>Note</label><input name="note" placeholder="e.g. Dell charged for board"></div>
+        <div style="flex:0"><button class="secondary">Add</button></div></form>
+    </div>
     <div class="panel"><h2>Who, when, time and proof</h2>
       <form method="post" action="{{ url_for('ui.ticket_assign', tid=t.id) }}" class="row" style="align-items:end">
         <div><label>Assigned to</label><select name="assigned_to"><option value="">- nobody -</option>{% for u in staff %}<option value="{{ u.username }}" {{ 'selected' if u.username == t.assigned_to }}>{{ u.name or u.username }}</option>{% endfor %}</select></div>
@@ -58,7 +81,9 @@
         <div class="row"><div><label>New status</label><select name="status" id="st" onchange="showExtra()">{% for s in next_statuses %}<option value="{{ s }}">{{ STATUS_LABELS[s] }}</option>{% endfor %}</select></div>
           <div id="x-quote" style="display:none"><label>Quote amount incl. {{ region.tax_name }}</label><input name="quote_amount" type="number" step="0.01"></div>
           <div id="x-rma" style="display:none"><label>OEM RMA / case no.</label><input name="oem_rma"></div>
-          <div id="x-serial" style="display:none"><label>New unit serial</label><input name="new_serial"></div></div>
+          <div id="x-serial" style="display:none"><label>New unit serial</label><input name="new_serial"></div>
+          <div id="x-wr" style="display:none"><label>Warranty on the new unit</label><select name="warranty_rule">{% for k, v in warranty_rules.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+          <div id="x-wm" style="display:none"><label>Months (for new / longer)</label><input name="warranty_months" type="number" min="1" style="width:90px"></div></div>
         <label>Note (sent to customer for 'Diagnosed')</label><input name="note">
         <p><button>Update status</button></p></form>
     </div>{% endif %}
@@ -141,6 +166,8 @@ function showExtra() {
   document.getElementById('x-quote').style.display = v === 'awaiting_approval' ? '' : 'none';
   document.getElementById('x-rma').style.display = v === 'sent_to_oem' ? '' : 'none';
   document.getElementById('x-serial').style.display = v === 'replaced' ? '' : 'none';
+  document.getElementById('x-wr').style.display = v === 'replaced' ? '' : 'none';
+  document.getElementById('x-wm').style.display = v === 'replaced' ? '' : 'none';
 }
 if (document.getElementById('st')) showExtra();
 </script>

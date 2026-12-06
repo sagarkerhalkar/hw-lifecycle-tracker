@@ -10,6 +10,8 @@
       <td><form method="post" class="row" style="gap:6px"><input type="hidden" name="action" value="update"><input type="hidden" name="uid" value="{{ u.id }}">
         <select name="role">{% for k in roles %}<option value="{{ k }}" {{ 'selected' if k == u.role }}>{{ k }}</option>{% endfor %}</select>
         <select name="active"><option value="1" {{ 'selected' if u.active }}>Active</option><option value="0" {{ 'selected' if not u.active }}>Off</option></select>
+        <input name="phone" value="{{ u.phone or '' }}" placeholder="WhatsApp no. for alerts" style="width:150px">
+        <input name="email" value="{{ u.email or '' }}" placeholder="email" style="width:150px">
         <button class="secondary" style="flex:0">Save</button></form></td>
       <td class="muted">{{ (u.last_login or 'never')[:16] }}</td>
       <td><form method="post" class="row" style="gap:6px"><input type="hidden" name="action" value="password"><input type="hidden" name="uid" value="{{ u.id }}">
@@ -18,6 +20,7 @@
   <div class="panel"><h2>Add a login</h2>
     <form method="post"><input type="hidden" name="action" value="create">
       <div class="row"><div><label>Username</label><input name="username" required></div><div><label>Name</label><input name="name"></div></div>
+      <div class="row"><div><label>WhatsApp number (job alerts)</label><input name="phone" placeholder="98xxxxxxxx"></div></div>
       <div class="row"><div><label>Email</label><input name="email" type="email"></div><div><label>Password ({{ config.PASSWORD_MIN_LENGTH }}+ characters)</label><input name="password" type="password" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required></div></div>
       <label>Role</label><select name="role">{% for k, d in roles.items() %}<option value="{{ k }}" {{ 'selected' if k == 'service' }}>{{ d }}</option>{% endfor %}</select>
       <p><button>Create login</button></p></form>

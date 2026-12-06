@@ -23,7 +23,12 @@
     <h2 style="margin-top:12px">Cover on tickets</h2><table>{% for r in s.by_cover %}<tr><td>{{ COVERAGE_LABELS.get(r.coverage, r.coverage) }}</td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
   <div class="panel"><h2>Most faulty models</h2><table>{% for r in s.faulty_models %}<tr><td>{{ r.brand }} {{ r.model }}<br><span class="muted">{{ r.category }}</span></td><td>{{ r.n }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table>
     <h2 style="margin-top:12px">Top customers</h2><table>{% for r in s.top_customers %}<tr><td>{{ r.name }}</td><td style="text-align:right">{{ r.total|money }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table></div>
-  <div class="panel"><h2>Payments by method</h2><table>{% for r in s.by_method %}<tr><td>{{ r.method }}</td><td>{{ r.n }}</td><td style="text-align:right">{{ r.total|money }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table>
+  <div class="panel"><h2>Repair costing</h2><table>
+    <tr><td>Service income (excl. tax)</td><td style="text-align:right">{{ s.repair_costing.income|money }}</td></tr>
+    <tr><td>Repair costs (parts, OEM, courier, labour)</td><td style="text-align:right">{{ s.repair_costing.cost|money }}</td></tr>
+    <tr><td class="muted">of which on jobs under warranty / AMC</td><td style="text-align:right" class="muted">{{ s.repair_costing.under_warranty|money }}</td></tr>
+    <tr><td><b>Service margin</b></td><td style="text-align:right"><b>{{ s.repair_costing.margin|money }}</b></td></tr></table>
+    <h2 style="margin-top:12px">Payments by method</h2><table>{% for r in s.by_method %}<tr><td>{{ r.method }}</td><td>{{ r.n }}</td><td style="text-align:right">{{ r.total|money }}</td></tr>{% else %}<tr><td class="muted">-</td></tr>{% endfor %}</table>
     <h2 style="margin-top:12px">Warranty at our cost</h2><p class="muted">Vendor RMAs where the customer was covered but the vendor was not.</p>
     <table>{% for r in s.warranty_cost %}<tr><td>{{ r.number }}</td><td>{{ r.serial }}</td><td>{{ r.vendor }}</td></tr>{% else %}<tr><td class="muted">None - good.</td></tr>{% endfor %}</table></div>
 </div>

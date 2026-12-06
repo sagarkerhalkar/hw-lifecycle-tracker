@@ -383,6 +383,8 @@ def ticket(tid):
                     extra["oem_rma"] = f["oem_rma"]
                 if f.get("new_serial"):
                     extra["new_serial"] = f["new_serial"]
+                    extra["warranty_rule"] = f.get("warranty_rule") or "carry"
+                    extra["warranty_months"] = int(f.get("warranty_months") or 0) or None
                 T.set_status(tid, f["status"], f.get("note") or None, user, **extra)
                 msg = f"Status: {T.STATUS_LABELS[f['status']]} (customer notified)"
             elif action == "note":
@@ -475,9 +477,12 @@ def ticket(tid):
 
 
 def _bench(tid):
+    from ..services import assets as A
+    from ..services import costing
     from ..services import workshop as W
 
-    return {"staff": all_("SELECT username, name FROM users WHERE active = 1 ORDER BY username"),
+    return {"costing": costing.summary(tid), "costs": costing.costs(tid), "cost_kinds": costing.KINDS,
+            "warranty_rules": A.REPLACEMENT_WARRANTY,"staff": all_("SELECT username, name FROM users WHERE active = 1 ORDER BY username"),
             "time_entries": W.time_entries(tid), "minutes": W.total_minutes(tid), "files": W.files(tid),
             "my_timer": W.running_timer(tid, session.get("user"))}
 
@@ -878,7 +883,14 @@ def rma(rid):
                         fields[k] = f[k].strip().upper() if k == "replacement_serial" else f[k].strip()
                 if f.get("consent_override"):
                     fields["consent_override"] = True
+                if f["status"] == "replaced":
+                    fields["replacement_warranty"] = f.get("replacement_warranty") or "carry"
+                    fields["replacement_warranty_months"] = int(f.get("replacement_warranty_months") or 0) or None
                 V.set_status(rid, f["status"], f.get("note") or None, user, **fields)
+                if f.get("charge") and r["ticket_id"]:
+                    from ..services import costing
+
+                    costing.add_cost(r["ticket_id"], "oem", f["charge"], f"{r['number']} vendor charge", user)
                 msg = f"Vendor side: {V.STATUS_LABELS[f['status']]}"
             elif action == "rma_no":
                 run("UPDATE vendor_rmas SET vendor_rma_no = ?, updated_at = ? WHERE id = ?", (f["vendor_rma_no"], now_s(), rid))
@@ -921,7 +933,7 @@ def rma(rid):
         events=all_("SELECT * FROM vendor_rma_events WHERE rma_id = ? ORDER BY id", (rid,)),
         told=V.customer_view(r), next_statuses=V.TRANSITIONS.get(r["status"], []),
         shipments=all_("SELECT * FROM shipments WHERE vendor_rma_id = ? ORDER BY id", (rid,)),
-        days=V.days_at_vendor(r), couriers=S.COURIERS, today=today().isoformat(),
+        days=V.days_at_vendor(r), couriers=S.COURIERS, today=today().isoformat(), warranty_rules=A.REPLACEMENT_WARRANTY,
         stock=A.in_stock(a["product_id"], 50))
 
 
@@ -938,10 +950,11 @@ def users():
         try:
             if f.get("action") == "create":
                 U.create(f["username"], f["password"], f.get("role", "service"), f.get("name") or None,
-                         f.get("email") or None)
+                         f.get("email") or None, f.get("phone") or None)
                 msg = f"Login created for {f['username']}"
             elif f.get("action") == "update":
-                U.update(int(f["uid"]), role=f.get("role") or None, active=f.get("active") == "1")
+                U.update(int(f["uid"]), role=f.get("role") or None, active=f.get("active") == "1",
+                         email=f.get("email") or None, phone=f.get("phone") or None)
                 msg = "Login updated"
             elif f.get("action") == "password":
                 U.set_password(int(f["uid"]), f["password"])

@@ -290,3 +290,21 @@ def feedback():
         return _done("Thank you - your feedback was sent", "ui.feedback")
     return render_template("feedback.html", page=request.args.get("page", ""),
                            mine=all_("SELECT * FROM feedback WHERE username = ? ORDER BY id DESC LIMIT 20", (session["user"],)))
+
+
+@bp.post("/tickets/<int:tid>/costs")
+@login_required
+def ticket_costs(tid):
+    from ..services import costing
+
+    f = request.form
+    try:
+        if f.get("action") == "remove":
+            costing.remove_cost(tid, int(f["cost_id"]), session["user"])
+            msg = "Cost removed"
+        else:
+            costing.add_cost(tid, f.get("kind", "other"), f.get("amount"), f.get("note") or None, session["user"])
+            msg = "Cost added"
+    except ValueError as exc:
+        return _fail(exc, "ui.ticket", tid=tid)
+    return _done(msg, "ui.ticket", tid=tid)

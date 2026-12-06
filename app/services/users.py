@@ -30,7 +30,7 @@ MANAGER_UP = {"ui.system", "ui.system_backup", "ui.data_import", "ui.import_temp
 SERVICE_WRITE = {"ui.ticket_new", "ui.ticket", "ui.ticket_receipt", "ui.shipment_action", "ui.inbox", "ui.rma",
                  "ui.serials_read", "ui.asset_parts", "ui.customers", "ui.run_jobs", "ui.stock", "ui.ticket_assign",
                  "ui.ticket_timer", "ui.ticket_files", "ui.ticket_sign", "ui.customer_portal_link",
-                 "ui.vendor_portal_link"}
+                 "ui.vendor_portal_link", "ui.ticket_costs"}
 SALES_WRITE = {"ui.customers", "ui.customer", "ui.invoice_new", "ui.invoice_cancel", "ui.invoices_import",
                "ui.assign_serials", "ui.contracts", "ui.products", "ui.stock", "ui.serials_read", "ui.asset_parts",
                "ui.ticket_new", "ui.invoice_payment", "ui.customer_portal_link", "ui.ticket_sign", "ui.ticket_files"}
@@ -140,7 +140,7 @@ def _check_seats(extra=1):
         raise ValueError(f"Your licence allows {cap} active logins - deactivate one or upgrade the licence")
 
 
-def create(username, password, role="service", name=None, email=None):
+def create(username, password, role="service", name=None, email=None, phone=None):
     username = (username or "").strip()
     if not username or not password:
         raise ValueError("Username and password are required")
@@ -150,15 +150,17 @@ def create(username, password, role="service", name=None, email=None):
     if by_name(username):
         raise ValueError("That username is taken")
     _check_seats()
-    return run("INSERT INTO users(username, name, email, password_hash, role, created_at) VALUES(?,?,?,?,?,?)",
-               (username, name, email, generate_password_hash(password), role, now_s()))
+    from ..util import norm_phone
+
+    return run("INSERT INTO users(username, name, email, phone, password_hash, role, created_at) VALUES(?,?,?,?,?,?,?)",
+               (username, name, email, norm_phone(phone) or None, generate_password_hash(password), role, now_s()))
 
 
 def _owners_left(excluding):
     return one("SELECT count(*) n FROM users WHERE role = 'owner' AND active = 1 AND id != ?", (excluding,))["n"]
 
 
-def update(uid, role=None, active=None, name=None, email=None):
+def update(uid, role=None, active=None, name=None, email=None, phone=None):
     u = get(uid)
     if not u:
         raise ValueError("User not found")
@@ -169,9 +171,11 @@ def update(uid, role=None, active=None, name=None, email=None):
         raise ValueError("Keep at least one active owner")
     if active and not u["active"]:
         _check_seats()
+    from ..util import norm_phone
+
     run("UPDATE users SET role = COALESCE(?, role), active = COALESCE(?, active), name = COALESCE(?, name),"
-        " email = COALESCE(?, email) WHERE id = ?",
-        (role, None if active is None else int(active), name, email, uid))
+        " email = COALESCE(?, email), phone = COALESCE(?, phone) WHERE id = ?",
+        (role, None if active is None else int(active), name, email or None, norm_phone(phone) or None, uid))
 
 
 def reset_login(username, password, role="owner"):

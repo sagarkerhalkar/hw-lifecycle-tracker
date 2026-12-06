@@ -73,6 +73,9 @@
     <form method="post" style="margin-top:10px"><input type="hidden" name="action" value="status">
       <div class="row"><div><label>Move to</label><select name="status">{% for s in next_statuses if s != 'credited' %}<option value="{{ s }}">{{ VRMA_LABELS[s] }}</option>{% endfor %}</select></div>
         <div><label>Replacement serial (if replaced)</label><input name="replacement_serial"></div>
+        <div><label>Warranty on the replacement</label><select name="replacement_warranty">{% for k, v in warranty_rules.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div><label>Months</label><input name="replacement_warranty_months" type="number" min="1" style="width:80px"></div>
+        <div><label>Vendor charge to us (if any)</label><input name="charge" type="number" step="0.01" min="0" style="width:110px"></div>
         <div><label>Reason (if rejected)</label><input name="reject_reason" placeholder="physical damage, burnt, sticker tampered"></div></div>
       <label>Note</label><input name="note">
       {% if r.data_consent == 'pending' %}<label style="color:var(--ink)"><input type="checkbox" name="consent_override" value="1" style="width:auto"> Send without the customer's data consent</label>{% endif %}

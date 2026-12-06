@@ -24,18 +24,20 @@ CUSTOMER_TEMPLATES = {
                    "all in one place: {portal_url}  (keep this link private)",
     "sale_registered": "Thank you for buying from {company}. Invoice {invoice}. Serial(s): {serials}. "
                        "Warranty valid till {warranty_end}. Message us here any time for support.",
-    "ticket_created": "Ticket {ticket} created for {asset}. Issue: {subject}. Cover: {coverage}. "
-                      "We will share pickup details shortly. Send STATUS {ticket} for an update any time.",
+    "ticket_created": "Ticket {ticket} created for {asset}. Issue: {subject}. Warranty: {warranty}. "
+                      "Send STATUS {ticket} for an update any time.",
     "pickup_scheduled": "Pickup booked for ticket {ticket}. Courier: {courier}, AWB {awb}. Track live: {track_url}",
     "shipment_update": "Ticket {ticket}: your {direction} shipment (AWB {awb}) is now {status_label}. {detail}",
     "shipment_delayed": "Ticket {ticket}: shipment AWB {awb} is taking longer than expected. "
                         "We are following up with {courier} and will update you.",
     "received": "We have received your {asset} for ticket {ticket}. Diagnosis will start now.",
+    "arrived_at_oem": "Ticket {ticket}: your {asset} has been delivered to {vendor}. We are following up with them "
+                      "and will update you here.",
     "diagnosed": "Ticket {ticket}: diagnosis done - {note}. Cover: {coverage}.",
     "quote_sent": "Ticket {ticket}: this repair is not under cover. Estimate {amount} incl. {tax_name}. "
                   "Reply APPROVE {ticket} to go ahead or DECLINE {ticket} to get it back unrepaired.",
     "sent_to_oem": "Ticket {ticket}: your {asset} is with our service partner. {note}",
-    "vendor_update": "Ticket {ticket}: update from our service partner - {note}",
+    "vendor_update": "Ticket {ticket}: update from the service centre - {note}. Warranty: {warranty}.",
     "direct_service": "Ticket {ticket}: please take or send your {asset} directly to {vendor}, {vendor_address} "
                       "{vendor_phone}. Quote reference {vendor_rma}. Back up your data first. We will follow up with "
                       "them and keep you updated here.",
@@ -48,10 +50,11 @@ CUSTOMER_TEMPLATES = {
                            "Your remaining warranty carries over to it.",
     "data_consent": "Ticket {ticket}: your {asset} stores data and must go to our service partner, who may erase it. "
                     "Please back up what you need, then reply BACKUP DONE {ticket} or WIPE OK {ticket}.",
-    "repaired": "Ticket {ticket}: repair completed. We will dispatch it back to you shortly.",
-    "replaced": "Ticket {ticket}: a replacement unit has been issued, new serial {new_serial}. "
-                "Your remaining warranty carries over to it.",
-    "delivered": "Ticket {ticket}: delivered. Reply YES if you have received it, or NO if not.",
+    "repaired": "Ticket {ticket}: repair completed - same unit, serial {serial}. Warranty: {warranty}. "
+                "We will send it back to you shortly.",
+    "replaced": "Ticket {ticket}: replaced - your new serial is {new_serial}. Warranty: {warranty}. "
+                "We will send it to you shortly.",
+    "delivered": "Ticket {ticket}: delivered. Warranty: {warranty}. Reply YES if you have received it, or NO if not.",
     "closed": "Ticket {ticket} is closed. How did we do? Reply with a rating from 1 to 5.",
     "warranty_expiring": "Cover for your {asset} (serial {serial}) ends on {end_date}, in {days} days. "
                          "Extend it with {plan} for {price}. Reply RENEW {serial} and we will arrange it.",
@@ -64,6 +67,10 @@ CUSTOMER_TEMPLATES = {
 }
 
 TEAM_TEMPLATES = {
+    "customer_docket": "{ticket} ({customer}): customer sent {asset} to {to} by {courier}, docket {awb}. Tracking it.",
+    "arrived_at_shop": "{ticket} ({customer}): {asset} delivered at our shop (docket {awb}). Engineer: {engineer}.",
+    "arrived_at_oem": "{ticket} ({customer}): {asset} delivered at {vendor} (docket {awb}). Follow up with them.",
+    "delivered_back": "{ticket} ({customer}): {asset} delivered back to the customer (docket {awb}). Warranty: {warranty}.",
     "ticket_assigned": "Ticket {ticket} assigned to {user}: {subject} (due {due})",
     "low_stock": "Low stock on {count} item(s): {items}",
     "backup_failed": "BACKUP FAILED: {error} - open System in the app",
@@ -228,3 +235,26 @@ def reply(channel, address, text, customer_id=None, ticket_id=None):
             " VALUES(?,?,?,?,?,?,1,?)", (channel, "out", address, customer_id, ticket_id, text, now_s()))
         return None
     return _record_and_send("reply", channel, address, text, "customer", customer_id, ticket_id)
+
+
+def staff_event(event, ctx=None, ticket_id=None, dedupe_key=None):
+    """Tell the team channel, the engineer assigned to the ticket and the owner(s) - each on their own WhatsApp if a
+    phone is saved on their login, otherwise by email."""
+    from .. import db
+
+    ctx = dict(ctx or {})
+    t = db.one("SELECT assigned_to FROM tickets WHERE id = ?", (ticket_id,)) if ticket_id else None
+    engineer = t["assigned_to"] if t and t["assigned_to"] else None
+    ctx.setdefault("engineer", engineer or "not assigned yet")
+    team_event(event, ctx, ticket_id, dedupe_key)
+    body = render(TEAM_TEMPLATES, event, ctx)
+    people = db.all_("SELECT * FROM users WHERE active = 1 AND (role = 'owner' OR username = ?)", (engineer or "",))
+    sent = 0
+    for u in people:
+        key = f"{dedupe_key}:u{u['id']}" if dedupe_key else None
+        if u["phone"]:
+            sent += bool(_record_and_send(event, "whatsapp", u["phone"], body, "staff", None, ticket_id, key))
+        elif u["email"]:
+            sent += bool(_record_and_send(event, "email", u["email"], body, "staff", None, ticket_id, key,
+                                          subject=body[:80]))
+    return sent
