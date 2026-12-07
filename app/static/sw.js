@@ -1,6 +1,6 @@
 // Service worker: lets phones, tablets and desktops install the app from the browser
 // ("Add to Home screen" / "Install app") and shows a friendly page when the network drops.
-const CACHE = "hwtrack-v2";
+const CACHE = "hwtrack-v3";
 const SHELL = ["/static/style.css", "/static/icon-192.png", "/static/icon-512.png", "/offline"];
 
 self.addEventListener("install", (event) => {
@@ -19,8 +19,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.pathname.startsWith("/static/")) {
-    // static files: cache first
-    // static files: cache first; a request cut off by leaving the page (or a dropped network) never throws
+    // Online, the browser loads static files itself (its own cache is enough). Intercepting them online made
+    // Firefox log an error whenever a page change cut a request off. Offline, serve the saved copy.
+    if (self.navigator && self.navigator.onLine !== false) return;
     event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) {
         const copy = res.clone();
