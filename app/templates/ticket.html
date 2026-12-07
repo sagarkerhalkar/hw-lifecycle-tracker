@@ -12,7 +12,9 @@
       <div class="kv">
         <div>Customer</div><div>{% if c %}<a href="{{ url_for('ui.customer', cid=c.id) }}">{{ c.name }}</a> · prefers {{ chan(c.preferred_channel) }}{% else %}-{% endif %}</div>
         <div>Device</div><div>{% if a %}<a href="{{ url_for('ui.asset', aid=a.id) }}">{{ a.brand }} {{ a.model }} · {{ a.serial }}</a>{% else %}
-          <form method="post" class="row"><input type="hidden" name="action" value="link_asset"><div><input name="serial" placeholder="Serial number"></div><div style="flex:0"><button class="small">Link</button></div></form>{% endif %}</div>
+          <form method="post" class="row" style="flex-wrap:wrap"><input type="hidden" name="action" value="link_asset"><div><input name="serial" placeholder="Serial number" required></div>
+            <div><input name="brand" placeholder="Brand (if not sold by us)"></div><div><input name="model" placeholder="Model (if not sold by us)"></div><div style="flex:0"><button class="small">Link</button></div></form>
+          <p class="muted" style="font-size:12px;margin:4px 0 0">A serial we sold links straight away and the warranty is checked. A new serial is registered for this customer with no warranty.</p>{% endif %}</div>
         <div>Quote</div><div>{{ t.quote_amount|money if t.quote_amount else '-' }}</div>
         <div>OEM RMA</div><div>{{ t.oem_rma or '-' }}</div>
         <div>Details</div><div>{{ t.description or '-' }}</div>

@@ -175,3 +175,17 @@ def test_assembled_pc_invoice_removes_parts_too(app):
     assert not A.get_asset_by_serial("PC1") and not A.get_asset_by_serial("SSDX1")
     trash.restore(bin_id, "admin")
     assert A.get_asset_by_serial("HDDX1")["parent_asset_id"] == A.get_asset_by_serial("PC1")["id"]
+
+
+def test_link_unknown_serial_registers_it_for_the_customer(app, staff, acme):
+    tid = T.create(acme, "ssd")
+    commit()
+    r = staff.post(f"/tickets/{tid}", data={"action": "link_asset", "serial": "ssdx99", "brand": "Kingston",
+                                             "model": "A400 480GB"}, follow_redirects=True)
+    assert "registered for this customer" in r.get_data(as_text=True)
+    t = T.get(tid)
+    a = A.get_asset(t["asset_id"])
+    assert a["serial"] == "SSDX99" and a["customer_id"] == acme and t["coverage"] == "chargeable"
+    assert "Send to vendor" in staff.get(f"/tickets/{tid}").get_data(as_text=True)
+    r = staff.post(f"/tickets/{tid}", data={"action": "link_asset", "serial": "SNA1"}, follow_redirects=True)
+    assert "Asset linked" in r.get_data(as_text=True) and T.get(tid)["coverage"] == "oem"

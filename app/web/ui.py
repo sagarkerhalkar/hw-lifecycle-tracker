@@ -451,12 +451,28 @@ def ticket(tid):
                            user)
                 msg = "Inspection saved - print the job sheet for the customer"
             elif action == "link_asset":
-                a = A.get_asset_by_serial(f["serial"])
-                if not a:
-                    raise ValueError("Serial not found")
+                serial = (f.get("serial") or "").strip().upper()
+                if not serial:
+                    raise ValueError("Type the serial number")
+                a = A.get_asset_by_serial(serial)
+                made = False
+                if not a:  # not sold by us (or before the app): register it for this customer, no cover
+                    if not t["customer_id"]:
+                        raise ValueError("Serial not found - choose the customer first")
+                    pid = A.get_or_create_product((f.get("brand") or "Unknown").strip(),
+                                                  (f.get("model") or t["subject"] or "Device").strip()[:60],
+                                                  "other", 0)
+                    A.create_asset(serial, pid, t["customer_id"], actor=user, serial_source="service_desk",
+                                   warranty_months=0, description="Registered at the service desk (not sold by us)")
+                    a = A.get_asset_by_serial(serial)
+                    made = True
                 run("UPDATE tickets SET asset_id = ?, coverage = ? WHERE id = ?", (a["id"], A.coverage_on(a["id"]), tid))
-                T.add_note(tid, f"Linked to asset {a['serial']}", user)
-                msg = "Asset linked"
+                if t["status"] not in ("closed", "cancelled", "delivered"):
+                    run("UPDATE assets SET status = 'in_service' WHERE id = ? AND status = 'in_use'", (a["id"],))
+                T.add_note(tid, f"Linked to {'new ' if made else ''}asset {a['serial']}"
+                                f"{' (registered here, not sold by us - no warranty on record)' if made else ''}", user)
+                msg = ("Serial not on record, so it was registered for this customer with no warranty. "
+                       "Add a warranty on the asset page if they have one." if made else "Asset linked")
             else:
                 msg = "Nothing to do"
         except ValueError as exc:
