@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov, sbadge with context %}
+{% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov, sbadge, del_btn with context %}
 {% block title %}{{ t.number }}{% endblock %}
 {% block content %}
 <h1>{{ t.number }} · {{ t.subject }}</h1>
@@ -89,7 +89,7 @@
     </div>{% endif %}
     <div class="panel"><h2>Courier shipments</h2>
       <table>{% for s in shipments %}<tr><td>{{ s.direction }}</td><td><b>{{ s.awb }}</b><br><span class="muted">{{ courier_name(s.courier) }}</span></td><td>{{ sbadge(s.status) }}<br><span class="muted">{{ s.last_event or '' }}</span></td>
-        <td style="font-size:12px"><a href="{{ base_url }}/track/{{ s.awb }}" target="_blank">customer link</a><br><a href="{{ base_url }}/u/{{ s.update_token }}" target="_blank">partner update link</a></td></tr>
+        <td style="font-size:12px"><a href="{{ base_url }}/track/{{ s.awb }}" target="_blank">customer link</a><br><a href="{{ base_url }}/u/{{ s.update_token }}" target="_blank">partner update link</a></td><td>{{ del_btn('shipment', s.id, 'shipment AWB ' ~ s.awb, label='Delete') }}</td></tr>
       {% else %}<tr><td class="muted">No shipments yet.</td></tr>{% endfor %}</table>
       {% set ocr = session.get('ocr') if session.get('ocr') and session.get('ocr').tid == t.id else {} %}
       <form method="post" style="margin-top:12px"><input type="hidden" name="action" value="shipment">
@@ -160,6 +160,9 @@
     </div>
   </div>
 </div>
+{% if can('ui.delete_record') %}<div class="danger-zone"><h2>Delete this ticket</h2>
+  <p class="muted" style="margin:0 0 8px">For tickets opened by mistake, test messages or spam. Its couriers, vendor RMAs, photos, costs and time go with it; chat messages stay in the Inbox. Not possible once a part or unit was replaced or a service invoice was made - close the ticket instead.</p>
+  {{ del_btn('ticket', t.id, 'ticket ' ~ t.number, gone=1, label='Delete ticket') }}</div>{% endif %}
 <script>
 function showExtra() {
   const v = document.getElementById('st').value;

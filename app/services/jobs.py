@@ -100,6 +100,9 @@ def run_all():
 
     summary["docket_reminders"] = courier_desk.docket_reminders()
     summary["payment_reminders"] = payments.reminders()
+    from . import trash
+
+    summary["recycle_bin_purged"] = trash.purge()
     try:
         summary["backup"] = backup.auto_backup()
     except Exception as exc:  # a full disk must not stop the other checks; the System page shows it

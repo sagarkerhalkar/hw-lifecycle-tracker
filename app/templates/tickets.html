@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov with context %}
+{% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov, del_btn with context %}
 {% block title %}Tickets{% endblock %}
 {% block content %}
 <div class="row" style="align-items:center"><div><h1>Tickets</h1><p class="sub">Repair and replacement requests from every channel.</p></div>
@@ -6,9 +6,9 @@
 <div class="panel">
   <p>{% for s, label in [('open','Open'),('awaiting_approval','Awaiting approval'),('closed','Closed'),('all','All')] %}
     <a class="badge {{ 'b-acc' if status == s }}" href="{{ url_for('ui.tickets_list', status=s) }}">{{ label }}</a> {% endfor %}</p>
-  <table><tr><th>Ticket</th><th>Customer</th><th>Serial</th><th>From</th><th>Status</th><th>Cover</th><th>SLA due</th></tr>
+  <table><tr><th>Ticket</th><th>Customer</th><th>Serial</th><th>From</th><th>Status</th><th>Cover</th><th>SLA due</th><th></th></tr>
   {% for t in rows %}<tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a><br><span class="muted">{{ t.subject[:60] }}</span></td>
-    <td>{{ t.customer or '-' }}</td><td>{{ t.serial or '-' }}</td><td>{{ chan(t.channel) }}</td><td>{{ tbadge(t.status) }}</td><td>{{ cov(t.coverage) }}</td><td>{{ (t.sla_due or '')[:16] }}</td></tr>
-  {% else %}<tr><td colspan="7" class="muted">No tickets.</td></tr>{% endfor %}</table>
+    <td>{{ t.customer or '-' }}</td><td>{{ t.serial or '-' }}</td><td>{{ chan(t.channel) }}</td><td>{{ tbadge(t.status) }}</td><td>{{ cov(t.coverage) }}</td><td>{{ (t.sla_due or '')[:16] }}</td><td>{{ del_btn('ticket', t.id, 'ticket ' ~ t.number) }}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No tickets.</td></tr>{% endfor %}</table>
 </div>
 {% endblock %}

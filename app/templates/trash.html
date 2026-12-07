@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Recycle bin{% endblock %}
+{% block content %}
+<h1>Recycle bin</h1>
+<p class="sub">Everything deleted in the last {{ days }} days, with who deleted it. <b>Restore</b> puts the record back exactly as it was, with the items that went with it (a deleted ticket comes back with its couriers and photos). After {{ days }} days it is removed for good.</p>
+<div class="panel">
+  <table><tr><th>Deleted</th><th>What</th><th>By</th><th></th></tr>
+  {% for r in rows %}<tr class="{{ 'muted' if r.restored_at }}">
+    <td>{{ r.deleted_at[:16] }}</td>
+    <td>{{ r.label }}</td>
+    <td>{{ r.deleted_by or '' }}</td>
+    <td>{% if r.restored_at %}<span class="badge b-good">restored {{ r.restored_at[:10] }} by {{ r.restored_by }}</span>
+        {% elif r.kind == 'customer_merge' %}<span class="muted" style="font-size:12px">merges cannot be undone here</span>
+        {% else %}<form method="post" class="del-form" onsubmit="return confirm('Restore this record?')"><input type="hidden" name="id" value="{{ r.id }}"><button class="small secondary">Restore</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">The recycle bin is empty.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

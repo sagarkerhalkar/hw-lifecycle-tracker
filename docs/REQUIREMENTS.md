@@ -202,3 +202,24 @@ Status is either **Built** (in the app and tested) or **Planned** (a later phase
 | Steps to check, with pictures | Built | [stories/STORIES.md](stories/STORIES.md) (21 screenshots); [TESTING.md](TESTING.md) Part B2 |
 | Plan, map and flow diagram on GitHub | Built | [REPAIR_FLOW.md](REPAIR_FLOW.md) map; [PLAN.md](PLAN.md) §19 |
 | 3D charts | Not done on purpose | Flat charts are read accurately; 3D distorts values. Every chart is interactive instead |
+
+## 9. Delete options (v1.5.0)
+
+> Staff login delete option add and customer delete option add and invoices delete option add and Products delete
+> options add and Extended warranty & AMC delete options add and Vendors delete option add and Vendor RMAs delete
+> option add and Shipments delete option add and My jobs delete option add and add as per your knowledge
+
+| Requirement | Status | Where |
+|---|---|---|
+| Delete staff logins | Built | Staff logins (owner only; not your own login; at least one owner stays) |
+| Delete customers | Built | Customers list and customer page; refused when they have devices, invoices or tickets - use **Merge** |
+| Delete invoices | Built | Invoices list and invoice page; devices and warranty removed, units from stock go back in stock; refused while payments exist |
+| Delete products | Built | Products (only when no serial or invoice uses them) |
+| Delete extended warranty / AMC plans and contracts | Built | Warranty & AMC (a contract removes its cover; a plan goes once no contract uses it) |
+| Delete vendors | Built | Vendors (only without RMAs - they are repair history) |
+| Delete vendor RMAs | Built | Vendor RMAs and the RMA page (only before an outcome); the item returns to its normal state |
+| Delete shipments | Built | Shipments and the ticket page; a note is left on the ticket |
+| My jobs | Built | **Remove from list** (the ticket stays, unassigned) and Delete ticket |
+| Added: delete tickets, payments, stock serials | Built | Ticket page, invoice page, asset page |
+| Added: merge duplicate customers | Built | Customer page - everything moves to the right customer |
+| Added: recycle bin with restore for 90 days | Built | Recycle bin (owner and managers); restore refuses if something changed since |

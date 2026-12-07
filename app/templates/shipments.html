@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_macros.html" import sbadge with context %}
+{% extends "base.html" %}{% from "_macros.html" import sbadge, del_btn with context %}
 {% block title %}Shipments{% endblock %}
 {% block content %}
 <h1>Shipments</h1><p class="sub">Every courier movement, tracked by AWB - with or without the courier's API.</p>
@@ -11,7 +11,7 @@
     <td><form method="post" action="{{ url_for('ui.shipment_action', sid=s.id) }}" class="row" style="min-width:260px">
         <div><select name="status"><option value="">-</option>{% for k, v in SHIP_STATUSES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
         <div style="flex:0"><button class="small">Set</button></div>
-        <div style="flex:0"><button class="small secondary" name="action" value="refresh">Check now</button></div></form></td></tr>
+        <div style="flex:0"><button class="small secondary" name="action" value="refresh">Check now</button></div></form>{{ del_btn('shipment', s.id, 'shipment AWB ' ~ s.awb) }}</td></tr>
   {% else %}<tr><td colspan="7" class="muted">No shipments.</td></tr>{% endfor %}</table>
 </div>
 {% endblock %}

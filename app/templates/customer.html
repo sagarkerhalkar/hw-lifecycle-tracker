@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_macros.html" import tbadge, chan with context %}
+{% extends "base.html" %}{% from "_macros.html" import tbadge, chan, del_btn with context %}
 {% block title %}{{ c.name }}{% endblock %}
 {% block content %}
 <h1>{{ c.name }} {% if not c.verified %}<span class="badge b-warn">unverified - created from a message</span>{% endif %}</h1>
@@ -46,4 +46,13 @@
     {% for k in contracts %}<tr><td>{{ k.plan }}</td><td>{{ k.start_date }} to {{ k.end_date }}</td><td><span class="badge">{{ k.status }}</span></td></tr>{% endfor %}
   </table></div>
 </div>
+{% if can('ui.delete_record') %}<div class="danger-zone">{% if can('ui.delete_record') %}<h2>Duplicate or wrong customer?</h2>
+  <form method="post" action="{{ url_for('ui.customer_merge', cid=c.id) }}" class="row" style="align-items:end"
+        onsubmit="return confirm('Move all devices, invoices, tickets and chats of {{ c.name|e }} to the chosen customer, then remove {{ c.name|e }}?')">
+    <div><label>Merge into (everything moves there)</label><select name="into" required><option value="">- choose the right customer -</option>
+      {% for o in merge_choices %}<option value="{{ o.id }}">{{ o.name }} {{ o.phone or '' }}</option>{% endfor %}</select></div>
+    <div style="flex:0"><button class="secondary">Merge</button></div></form>
+  <p class="muted" style="margin:8px 0 4px">Delete works only for a customer with no devices, invoices or tickets (e.g. a wrong number from WhatsApp).</p>
+  {{ del_btn('customer', c.id, 'customer ' ~ c.name, gone=1, label='Delete customer') }}{% endif %}</div>
+{% endif %}
 {% endblock %}

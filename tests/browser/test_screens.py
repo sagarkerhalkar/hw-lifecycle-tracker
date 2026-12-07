@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 STAFF_PAGES = ["/", "/inbox", "/tickets", "/tickets/1", "/tickets/1/jobsheet", "/my-jobs", "/couriers", "/rmas",
                "/vendors", "/assets", "/stock", "/invoices", "/invoices/new", "/payments/due", "/customers",
-               "/analytics", "/reports", "/renewals", "/sync", "/import", "/system", "/users", "/region", "/settings",
+               "/analytics", "/reports", "/renewals", "/sync", "/import", "/system", "/recycle-bin", "/users", "/region", "/settings",
                "/invoices/1", "/customers/1", "/rmas/1", "/contracts", "/products", "/notifications", "/shipments",
                "/assets/1", "/feedback", "/account", "/board"]
 

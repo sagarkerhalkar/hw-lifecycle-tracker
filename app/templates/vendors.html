@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}Vendors{% endblock %}
 {% block content %}
 <h1>Vendors</h1>
@@ -26,7 +26,7 @@
     <form method="post" action="{{ url_for('ui.vendor_portal_link', vid=v.id) }}" style="display:flex;gap:4px;margin-top:4px">
       <input name="access_password" type="password" placeholder="{{ 'password set - change' if v.portal_password_hash else 'access password' }}" minlength="{{ config.PASSWORD_MIN_LENGTH }}" style="width:130px">
       <button name="action" value="password" class="small secondary">Set</button>
-      {% if v.portal_password_hash %}<button name="action" value="no_password" class="small secondary" formnovalidate>Remove</button>{% endif %}</form></td></tr>
+      {% if v.portal_password_hash %}<button name="action" value="no_password" class="small secondary" formnovalidate>Remove</button>{% endif %}</form>{% if not v.total %}<div style="margin-top:4px">{{ del_btn('vendor', v.id, 'vendor ' ~ v.name) }}</div>{% endif %}</td></tr>
   {% else %}<tr><td colspan="11" class="muted">No vendors yet - add your distributors below.</td></tr>{% endfor %}</table>
 </div>
 <div class="panel" style="max-width:860px"><h2>Add vendor</h2>

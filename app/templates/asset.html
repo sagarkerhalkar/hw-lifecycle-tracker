@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_macros.html" import tbadge, cov with context %}
+{% extends "base.html" %}{% from "_macros.html" import tbadge, cov, del_btn with context %}
 {% block title %}{{ a.serial }}{% endblock %}
 {% block content %}
 <h1>{{ a.brand }} {{ a.model }} · {{ a.serial }}</h1>
@@ -48,4 +48,7 @@
   </div>
   </div>
 </div>
+{% if can('ui.delete_record') and not a.invoice_id %}<div class="danger-zone"><h2>Delete this serial</h2>
+  <p class="muted" style="margin:0 0 8px">For a serial entered wrongly in Stock inward. A sold device is removed by deleting or correcting its invoice.</p>
+  {{ del_btn('asset', a.id, 'serial ' ~ a.serial, gone=1, label='Delete serial') }}</div>{% endif %}
 {% endblock %}

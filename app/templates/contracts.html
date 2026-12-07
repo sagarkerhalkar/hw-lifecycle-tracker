@@ -1,17 +1,17 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}Warranty & AMC{% endblock %}
 {% block content %}
 <h1>Extended warranty &amp; AMC</h1><p class="sub">Sell plans as invoice lines; cover is added to each serial automatically and renewal reminders go out before expiry.</p>
 <div class="grid g2">
   <div class="panel"><h2>Contracts</h2>
-    <table><tr><th>Customer</th><th>Plan</th><th>Devices</th><th>Period</th><th>Status</th></tr>
+    <table><tr><th>Customer</th><th>Plan</th><th>Devices</th><th>Period</th><th>Status</th><th></th></tr>
     {% for k in rows %}<tr><td><a href="{{ url_for('ui.customer', cid=k.customer_id) }}">{{ k.customer }}</a></td><td>{{ k.plan }} <span class="badge">{{ k.kind }}</span></td><td>{{ k.n }}</td>
-      <td>{{ k.start_date }} to {{ k.end_date }}</td><td><span class="badge {{ 'b-good' if k.status == 'active' and k.end_date >= today else 'b-bad' }}">{{ k.status }}</span></td></tr>
-    {% else %}<tr><td colspan="5" class="muted">No contracts yet.</td></tr>{% endfor %}</table></div>
+      <td>{{ k.start_date }} to {{ k.end_date }}</td><td><span class="badge {{ 'b-good' if k.status == 'active' and k.end_date >= today else 'b-bad' }}">{{ k.status }}</span></td><td>{{ del_btn('contract', k.id, k.plan ~ ' for ' ~ k.customer) }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No contracts yet.</td></tr>{% endfor %}</table></div>
   <div>
     <div class="panel"><h2>Plans</h2>
-      <table><tr><th>Plan</th><th>Type</th><th>Months</th><th>Price</th><th>SLA</th></tr>
-      {% for p in plans %}<tr><td>{{ p.name }}<br><span class="muted">{{ p.coverage or '' }}</span></td><td>{{ p.kind }}</td><td>{{ p.months }}</td><td>{{ p.price|money }}</td><td>{{ p.sla_hours ~ ' h' if p.sla_hours else '-' }}</td></tr>{% endfor %}</table></div>
+      <table><tr><th>Plan</th><th>Type</th><th>Months</th><th>Price</th><th>SLA</th><th></th></tr>
+      {% for p in plans %}<tr><td>{{ p.name }}<br><span class="muted">{{ p.coverage or '' }}</span></td><td>{{ p.kind }}</td><td>{{ p.months }}</td><td>{{ p.price|money }}</td><td>{{ p.sla_hours ~ ' h' if p.sla_hours else '-' }}</td><td>{{ del_btn('plan', p.id, 'plan ' ~ p.name) }}</td></tr>{% endfor %}</table></div>
     <div class="panel"><h2>Add plan</h2>
       <form method="post"><input type="hidden" name="action" value="plan">
         <label>Name</label><input name="name" required placeholder="Extended warranty 1 year - onsite">

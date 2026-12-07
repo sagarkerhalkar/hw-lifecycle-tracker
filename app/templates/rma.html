@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_macros.html" import tbadge, sbadge, chan with context %}
+{% extends "base.html" %}{% from "_macros.html" import tbadge, sbadge, chan, del_btn with context %}
 {% block title %}{{ r.number }}{% endblock %}
 {% block content %}
 <h1>{{ r.number }} · {{ (a.part_type or '').upper() }} {{ a.serial }}</h1>
@@ -99,4 +99,7 @@
   </div>{% endif %}
   <div class="panel"><h2>Note</h2><form method="post"><input type="hidden" name="action" value="note"><input name="note" required><p><button class="secondary">Add note</button></p></form></div>
 </div>
+{% if can('ui.delete_record') and not r.outcome %}<div class="danger-zone"><h2>Delete this RMA</h2>
+  <p class="muted" style="margin:0 0 8px">Raised by mistake? Deleting removes it and its vendor shipments; the item goes back to its normal state. The ticket stays.</p>
+  {{ del_btn('rma', r.id, 'RMA ' ~ r.number, gone=1, label='Delete RMA') }}</div>{% endif %}
 {% endblock %}

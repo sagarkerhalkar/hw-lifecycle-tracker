@@ -36,6 +36,7 @@
     {% if role in ('owner', 'manager') %}
     <a href="{{ url_for('ui.system') }}" class="{{ 'active' if ep == 'ui.system' }}">System &amp; backups</a>
     <a href="{{ url_for('ui.data_import') }}" class="{{ 'active' if ep == 'ui.data_import' }}">Import data</a>
+    <a href="{{ url_for('ui.trash_page') }}" class="{{ 'active' if ep == 'ui.trash_page' }}">Recycle bin</a>
     {% endif %}
     {% if role == 'owner' %}
     <a href="{{ url_for('ui.users') }}" class="{{ 'active' if ep == 'ui.users' }}">Staff logins</a>

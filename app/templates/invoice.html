@@ -1,11 +1,12 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}{{ inv.number }}{% endblock %}
 {% block content %}
 <div class="noprint row" style="align-items:center;margin-bottom:12px">
   <div><a href="{{ url_for('ui.invoices') }}">&larr; Invoices</a></div>
   <div style="flex:0 1 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><button onclick="window.print()">Print / Save PDF</button>
   <a class="btn secondary" href="{{ url_for('ui.labels', invoice=inv.id) }}">Print serial / tag labels</a>
-  {% if inv.status != 'cancelled' %}<form class="inline" method="post" action="{{ url_for('ui.invoice_cancel', iid=inv.id) }}" onsubmit="return confirm('Cancel this invoice?')"><button class="secondary">Cancel invoice</button></form>{% endif %}</div>
+  {% if inv.status != 'cancelled' %}<form class="inline" method="post" action="{{ url_for('ui.invoice_cancel', iid=inv.id) }}" onsubmit="return confirm('Cancel this invoice?')"><button class="secondary">Cancel invoice</button></form>{% endif %}
+  {{ del_btn('invoice', inv.id, 'invoice ' ~ inv.number ~ ' (its devices and warranty are removed; units from stock go back into stock)', gone=1, label='Delete invoice') }}</div>
 </div>
 <div class="panel">
   <div class="row" style="align-items:start">
@@ -33,7 +34,7 @@
 </div>
 {% if inv.status != 'cancelled' %}
 <div class="panel noprint"><h2>Payments <span class="badge {{ 'b-good' if pay_state == 'paid' else 'b-warn' if pay_state == 'part_paid' else 'b-bad' }}">{{ pay_state.replace('_', ' ') }}</span></h2>
-  <table>{% for p in payments %}<tr><td>{{ p.paid_on }}</td><td>{{ methods[p.method] }}</td><td>{{ p.reference or '' }}</td><td style="text-align:right">{{ p.amount|money }}</td><td class="muted">{{ p.actor }}</td></tr>
+  <table>{% for p in payments %}<tr><td>{{ p.paid_on }}</td><td>{{ methods[p.method] }}</td><td>{{ p.reference or '' }}</td><td style="text-align:right">{{ p.amount|money }}</td><td class="muted">{{ p.actor }}</td><td class="noprint">{{ del_btn('payment', p.id, 'payment of ' ~ p.amount ~ ' on ' ~ p.paid_on, label='Delete') }}</td></tr>
   {% else %}<tr><td class="muted">No payment recorded yet.</td></tr>{% endfor %}</table>
   {% if balance > 0 %}
   <form method="post" action="{{ url_for('ui.invoice_payment', iid=inv.id) }}" class="row" style="align-items:end;margin-top:10px">

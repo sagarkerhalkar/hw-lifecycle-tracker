@@ -1,14 +1,14 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}Assets{% endblock %}
 {% block content %}
 <h1>Assets</h1><p class="sub">One record per serial number, created automatically from invoices.</p>
 <div class="panel">
   <form class="row" method="get"><div><input name="q" value="{{ q }}" placeholder="Search serial, customer or model"></div><div style="flex:0"><button>Search</button></div></form>
-  <table style="margin-top:10px"><tr><th>Serial</th><th>Model</th><th>Customer</th><th>Status</th><th>Cover till</th><th>Health</th></tr>
+  <table style="margin-top:10px"><tr><th>Serial</th><th>Model</th><th>Customer</th><th>Status</th><th>Cover till</th><th>Health</th><th></th></tr>
   {% for a in rows %}<tr><td><a href="{{ url_for('ui.asset', aid=a.id) }}">{{ a.serial }}</a></td><td>{{ a.brand }} {{ a.model }}</td><td>{{ a.customer or '-' }}</td>
     <td><span class="badge {{ 'b-warn' if a.status == 'in_service' else '' }}">{{ a.status.replace('_',' ') }}</span></td>
     <td>{% if a.wend %}<span class="badge {{ 'b-bad' if a.wend < today else 'b-good' }}">{{ a.wend }}</span>{% else %}-{% endif %}</td>
-    <td>{{ a.health_score if a.health_score is not none else '-' }}</td></tr>
-  {% else %}<tr><td colspan="6" class="muted">No assets yet - create an invoice with serial numbers.</td></tr>{% endfor %}</table>
+    <td>{{ a.health_score if a.health_score is not none else '-' }}</td><td>{% if a.status == 'in_stock' and not a.customer %}{{ del_btn('asset', a.id, 'stock serial ' ~ a.serial) }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No assets yet - create an invoice with serial numbers.</td></tr>{% endfor %}</table>
 </div>
 {% endblock %}

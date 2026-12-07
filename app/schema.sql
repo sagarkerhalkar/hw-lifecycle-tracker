@@ -443,3 +443,16 @@ CREATE TABLE IF NOT EXISTS sync_log (
     actor TEXT,
     created_at TEXT NOT NULL
 );
+
+-- v1.5: recycle bin - a full copy of every deleted record, restorable for 90 days
+CREATE TABLE IF NOT EXISTS deleted_records (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    record_id INTEGER,
+    label TEXT NOT NULL,
+    data TEXT NOT NULL,
+    deleted_by TEXT,
+    deleted_at TEXT NOT NULL,
+    restored_at TEXT,
+    restored_by TEXT
+);

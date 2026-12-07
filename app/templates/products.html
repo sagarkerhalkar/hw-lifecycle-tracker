@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}Products{% endblock %}
 {% block content %}
 <h1>Products</h1>
@@ -9,7 +9,7 @@
   <span class="badge">quantity</span> no per-unit tracking, one record per invoice line (cables, adapters, toner).
 </div>
 <div class="panel">
-  <table><tr><th>Brand / model</th><th>Category</th><th>Kind</th><th>Tracking</th><th>Warranty (months)</th><th>In stock</th><th>Reorder at</th><th>Sold</th><th></th></tr>
+  <table><tr><th>Brand / model</th><th>Category</th><th>Kind</th><th>Tracking</th><th>Warranty (months)</th><th>In stock</th><th>Reorder at</th><th>Sold</th><th></th><th></th></tr>
   {% for p in rows %}<tr><form method="post"><input type="hidden" name="id" value="{{ p.id }}">
     <td><input name="brand" value="{{ p.brand }}" style="width:90px"> <input name="model" value="{{ p.model }}" style="width:150px"></td>
     <td><select name="category">{% for c in systems + parts + accessories %}<option {{ 'selected' if c == p.category }}>{{ c }}</option>{% endfor %}{% if p.category not in systems + parts + accessories %}<option selected>{{ p.category }}</option>{% endif %}</select></td>
@@ -18,8 +18,8 @@
     <td><input name="months" type="number" value="{{ p.default_warranty_months }}" style="width:70px"></td>
     <td>{% if p.reorder_level and p.stock < p.reorder_level %}<span class="badge b-bad">{{ p.stock }} low</span>{% else %}{{ p.stock }}{% endif %}</td>
     <td><input name="reorder" type="number" min="0" value="{{ p.reorder_level or 0 }}" style="width:60px" title="Alert when stock falls below this (0 = off)"></td>
-    <td>{{ p.sold }}</td><td><button class="small">Save</button></td></form></tr>
-  {% else %}<tr><td colspan="9" class="muted">No products yet.</td></tr>{% endfor %}</table>
+    <td>{{ p.sold }}</td><td><button class="small">Save</button></td></form><td>{% if not p.sold and not p.stock %}{{ del_btn('product', p.id, p.brand ~ ' ' ~ p.model) }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">No products yet.</td></tr>{% endfor %}</table>
 </div>
 <div class="panel" style="max-width:760px"><h2>Add product</h2>
   <form method="post" class="row">

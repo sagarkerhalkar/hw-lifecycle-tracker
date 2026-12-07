@@ -163,7 +163,11 @@ def customer(cid):
             " WHERE id=?", (f["name"], f.get("phone"), f.get("email"), f.get("gstin"), f.get("address"),
                             f.get("preferred_channel"), f.get("sla_tier"), cid))
         return _done("Saved", "ui.customer", cid=cid)
-    return render_template("customer.html", c=c,
+    from ..services import users as U
+    from .ui_delete import merge_choices
+
+    can_merge = U.allowed(session.get("role"), "ui.customer_merge", "POST")
+    return render_template("customer.html", c=c, merge_choices=merge_choices(cid) if can_merge else [],
                            identities=all_("SELECT * FROM channel_identities WHERE customer_id = ?", (cid,)),
                            assets=all_("SELECT a.*, p.brand, p.model, (SELECT max(end_date) FROM warranties w WHERE"
                                        " w.asset_id = a.id) wend FROM assets a LEFT JOIN products p ON p.id = a.product_id"
@@ -1026,4 +1030,4 @@ def region():
     return render_template("region.html", r=R.get(), fields=R.FIELDS, presets=R.PRESETS)
 
 
-from . import ui_more  # noqa: E402,F401  (registers the v1.3 screens on this blueprint)
+from . import ui_delete, ui_more  # noqa: E402,F401,I001  (v1.3 screens; delete buttons, recycle bin, merge)

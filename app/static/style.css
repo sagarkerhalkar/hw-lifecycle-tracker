@@ -105,3 +105,10 @@ main, nav.side, .grid > *, .panel { min-width: 0; }
   .grid.g4 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .panel table, .public table { display: block; max-width: 100%; overflow-x: auto; }
 }
+/* v1.5 delete buttons and recycle bin */
+.del-form { display: inline; margin: 0; }
+button.danger, .btn.danger { white-space: nowrap; background: #fff; color: var(--bad, #dc2626); border: 1px solid #f3c1bd; }
+button.danger:hover { background: #fdeceb; }
+.danger-zone { border: 1px solid #f3c1bd; border-radius: 10px; padding: 12px 14px; margin-top: 16px; }
+.danger-zone h2 { color: var(--bad, #dc2626); font-size: 15px; margin: 0 0 6px; }
+@media print { .del-form, .danger-zone { display: none !important; } }

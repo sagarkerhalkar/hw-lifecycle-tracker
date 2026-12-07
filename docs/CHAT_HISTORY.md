@@ -221,6 +221,21 @@ A build plan document (now [PLAN.md](PLAN.md)) with:
 - Service history per asset; billing-software sync (upload or folder); analytics charts; renewals; Excel export.
 - Browser tests in Chromium, Firefox and WebKit at three screen sizes; the stories photographed in 21 steps.
 
+## 9. Delete options and the recycle bin (v1.5.0)
+
+> Staff login delete option add and custumer delete option add and inviocs delete option add and Products delete
+> options add and Extended warranty & AMC delete options add and Vendors delete option add and Vendor RMAs delete
+> option add and Shipments delete option add and My jobs delete option add and add as per your knowlage
+
+**What was built**
+
+- A delete button on every list asked for, shown to the owner and managers only (staff logins: owner only).
+- Safe deletes: each one is checked first and refused with a plain reason when it would break history; linked
+  records are put back (a stock unit sold on a deleted invoice returns to stock).
+- Added: delete tickets, payments and wrongly entered stock serials; merge duplicate customers; a recycle bin that
+  restores anything for 90 days; *Remove from list* on My jobs.
+- Telegram "Share my phone number" button links a customer's chat safely (from the same day).
+
 ## Open items for the owner
 
 - Which accounting software and version; are serials entered on invoices today?

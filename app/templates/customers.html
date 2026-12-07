@@ -1,14 +1,14 @@
-{% extends "base.html" %}{% from "_macros.html" import chan with context %}
+{% extends "base.html" %}{% from "_macros.html" import chan, del_btn with context %}
 {% block title %}Customers{% endblock %}
 {% block content %}
 <h1>Customers</h1><p class="sub">One customer can reach you on many channels; all of them are linked here.</p>
 <div class="grid g2">
 <div class="panel">
-  <table><tr><th>Name</th><th>Phone</th><th>Prefers</th><th>Assets</th><th>Tickets</th></tr>
+  <table><tr><th>Name</th><th>Phone</th><th>Prefers</th><th>Assets</th><th>Tickets</th><th></th></tr>
   {% for c in rows %}
     <tr><td><a href="{{ url_for('ui.customer', cid=c.id) }}">{{ c.name }}</a>{% if not c.verified %} <span class="badge b-warn">unverified</span>{% endif %}</td>
-    <td>{{ c.phone or '-' }}</td><td>{{ chan(c.preferred_channel) }}</td><td>{{ c.assets }}</td><td>{{ c.tickets }}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No customers yet.</td></tr>{% endfor %}
+    <td>{{ c.phone or '-' }}</td><td>{{ chan(c.preferred_channel) }}</td><td>{{ c.assets }}</td><td>{{ c.tickets }}</td><td>{% if not c.assets and not c.tickets %}{{ del_btn('customer', c.id, 'customer ' ~ c.name) }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No customers yet.</td></tr>{% endfor %}
   </table>
 </div>
 <div class="panel">

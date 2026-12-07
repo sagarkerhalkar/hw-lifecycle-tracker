@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}Invoices{% endblock %}
 {% block content %}
 <div class="row" style="align-items:center">
@@ -17,10 +17,10 @@
   </table></div>
 {% endif %}
 <div class="panel">
-  <table><tr><th>Number</th><th>Date</th><th>Customer</th><th>Type</th><th>Source</th><th>Total</th><th>Status</th></tr>
+  <table><tr><th>Number</th><th>Date</th><th>Customer</th><th>Type</th><th>Source</th><th>Total</th><th>Status</th><th></th></tr>
   {% for i in rows %}<tr><td><a href="{{ url_for('ui.invoice', iid=i.id) }}">{{ i.number }}</a></td><td>{{ i.invoice_date }}</td><td>{{ i.customer }}</td>
-    <td>{{ i.kind }}</td><td><span class="badge">{{ i.source }}</span></td><td>{{ i.total|money }}</td><td><span class="badge {{ 'b-bad' if i.status == 'cancelled' else 'b-good' }}">{{ i.status }}</span></td></tr>
-  {% else %}<tr><td colspan="7" class="muted">No invoices yet.</td></tr>{% endfor %}</table>
+    <td>{{ i.kind }}</td><td><span class="badge">{{ i.source }}</span></td><td>{{ i.total|money }}</td><td><span class="badge {{ 'b-bad' if i.status == 'cancelled' else 'b-good' }}">{{ i.status }}</span></td><td>{{ del_btn('invoice', i.id, 'invoice ' ~ i.number) }}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No invoices yet.</td></tr>{% endfor %}</table>
 </div>
 <div class="panel"><h2>Import from accounting (CSV)</h2>
   <p class="muted">Export sales from Tally / Busy / Zoho as CSV in this layout (<a href="{{ url_for('ui.invoice_template') }}">download template</a>). Re-importing the same invoice number is safely skipped.</p>

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% from "_macros.html" import del_btn with context %}
 {% block title %}My jobs{% endblock %}
 {% block content %}
 <h1>{{ 'My jobs' if who == session.user else 'Jobs for ' ~ who }}</h1>
@@ -6,11 +6,13 @@
   · Show jobs for <form style="display:inline" method="get"><select name="user" onchange="this.form.submit()">{% for u in users %}<option {{ 'selected' if u.username == who }}>{{ u.username }}</option>{% endfor %}</select></form></p>
 <div class="grid g2">
   <div class="panel"><h2>Open jobs</h2>
-    <table><tr><th>Ticket</th><th>Customer / item</th><th>Status</th><th>Due</th></tr>
+    <table><tr><th>Ticket</th><th>Customer / item</th><th>Status</th><th>Due</th><th></th></tr>
     {% for t in rows %}<tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a></td><td>{{ t.customer or '' }}<br><span class="muted">{{ t.serial or '' }} {{ t.subject }}</span></td>
       <td>{{ STATUS_LABELS.get(t.status, t.status) }}</td>
-      <td>{% if t.due_date %}<span class="badge {{ 'b-bad' if t.due_date < today else 'b-warn' if t.due_date == today else '' }}">{{ t.due_date }}</span>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="4" class="muted">No open jobs assigned.</td></tr>{% endfor %}</table></div>
+      <td>{% if t.due_date %}<span class="badge {{ 'b-bad' if t.due_date < today else 'b-warn' if t.due_date == today else '' }}">{{ t.due_date }}</span>{% endif %}</td>
+      <td style="white-space:nowrap"><form method="post" action="{{ url_for('ui.my_job_remove', tid=t.id) }}" class="del-form" onsubmit="return confirm('Remove {{ t.number }} from {{ who }}\'s jobs? The ticket stays, unassigned.')"><button class="small secondary" title="Take this job off the list - the ticket stays">Remove from list</button></form>
+        {{ del_btn('ticket', t.id, 'ticket ' ~ t.number) }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No open jobs assigned.</td></tr>{% endfor %}</table></div>
   <div class="panel"><h2>Team workload</h2>
     <table><tr><th>Who</th><th>Open</th><th>Late</th></tr>{% for w in workload %}<tr><td><a href="?user={{ w.who }}">{{ w.who }}</a></td><td>{{ w.n }}</td><td>{% if w.late %}<span class="badge b-bad">{{ w.late }}</span>{% endif %}</td></tr>{% endfor %}</table>
     <h2 style="margin-top:14px">Timers running now</h2>
