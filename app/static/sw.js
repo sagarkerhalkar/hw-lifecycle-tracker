@@ -1,6 +1,6 @@
 // Service worker: lets phones, tablets and desktops install the app from the browser
 // ("Add to Home screen" / "Install app") and shows a friendly page when the network drops.
-const CACHE = "hwtrack-v3";
+const CACHE = "hwtrack-v5";
 const SHELL = ["/static/style.css", "/static/icon-192.png", "/static/icon-512.png", "/offline"];
 
 self.addEventListener("install", (event) => {
@@ -17,20 +17,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.pathname.startsWith("/static/")) {
-    // Online, the browser loads static files itself (its own cache is enough). Intercepting them online made
-    // Firefox log an error whenever a page change cut a request off. Offline, serve the saved copy.
-    if (self.navigator && self.navigator.onLine !== false) return;
-    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-      }
-      return res;
-    }).catch(() => caches.match(req).then((again) => again || new Response("", { status: 504 })))));
-    return;
-  }
+    // Static files are never intercepted: the browser's own cache serves them, and Firefox logged an error
+  // whenever a page change cut an intercepted request off (seen in CI). Only page loads fall back offline.
+  // Firefox can mark its tab-icon load as a navigation: only real pages of this site are handled here.
+  if (new URL(req.url).pathname.startsWith("/static/") || (req.destination && req.destination !== "document")) return;
   if (req.mode === "navigate") {
     // pages: always live data, offline page if the server cannot be reached
     event.respondWith(fetch(req).catch(() => caches.match("/offline").then((page) => page || new Response(
