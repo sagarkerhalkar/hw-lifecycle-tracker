@@ -131,10 +131,14 @@ def process(msg):
         return {"reply": None, "ticket_id": None, "customer_id": None, "intent": "duplicate"}
 
     customer = A.find_customer_by_identity(channel, address)
-    if not customer and msg.get("phone"):  # Telegram user shared their phone number
+    linked_now = None
+    if not customer and msg.get("phone"):  # Telegram user shared their own phone number
         customer = A.find_customer_by_identity("whatsapp", msg["phone"])
         if customer:
             A.add_identity(customer["id"], channel, address, msg.get("display_name"))
+            linked_now = True
+        else:
+            linked_now = False
     if not customer and msg.get("email"):  # web form
         customer = A.find_customer_by_identity("email", msg["email"])
         if customer:
@@ -149,7 +153,19 @@ def process(msg):
            "customer": customer, "name": msg.get("display_name")}
     state, data = _conv(channel, address)
     result = None
-    if state != "idle":
+    if linked_now is not None and not text:  # the message was only the shared phone number
+        if linked_now:
+            first = (customer["name"] or "").split()[0] if customer["name"] else ""
+            result = {"reply": f"Thank you{(' ' + first) if first else ''} - this chat is now linked to your account.\n"
+                               + notify.render({"m": MENU}, "m", {"name": ""}), "customer_id": customer["id"],
+                      "intent": "linked"}
+        else:
+            notify.team_event("unknown_sender", {"channel": channel, "address": f"{address} (phone {msg['phone']})",
+                                                 "text": "shared a phone number that is not on record"},
+                              dedupe_key=f"unkph:{address}")
+            result = {"reply": "We could not find an account with this mobile number. Please send the serial number "
+                               "of a device bought from us, or call us, and we will link you.", "intent": "unlinked"}
+    elif state != "idle":
         result = _continue(state, data, ctx)
     if result is None:
         intent = classify(text) if text or not msg.get("media_ref") else "issue"

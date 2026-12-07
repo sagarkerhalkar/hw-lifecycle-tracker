@@ -51,7 +51,22 @@ def telegram_in():
     secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
     if not hmac.compare_digest(secret, current_app.config["TELEGRAM_WEBHOOK_SECRET"]):
         abort(401)
-    _process_all(telegram.parse_update(request.get_json(silent=True) or {}))
+    msgs = telegram.parse_update(request.get_json(silent=True) or {})
+    results = _process_all(msgs)
+    for m, res in zip(msgs, results, strict=True):
+        if res.get("intent") == "duplicate":
+            continue
+        from ..db import get_setting, set_setting
+        from ..services import assets as A
+
+        known = A.find_customer_by_identity("telegram", m["address"])
+        key = f"tg_asked_phone:{m['address']}"
+        if not known and not get_setting(key):  # offer the button once per chat
+            from ..branding import company_name
+
+            telegram.ask_for_phone(m["address"], company_name())
+            set_setting(key, "1")
+            commit()
     return "ok", 200
 
 

@@ -22,7 +22,7 @@ CUSTOMER_TEMPLATES = {
                    "- we start as soon as the payment arrives.",
     "payment_reminder": "Friendly reminder: {amount} is due on invoice {invoice} dated {date}. "
                         "View and pay here: {portal_url}",
-    "portal_link": "Your {company} service page - devices, warranty, tickets, invoices and payments, "
+    "portal_link": "{company}: your own service page - devices, warranty, tickets, invoices and payments, "
                    "all in one place: {portal_url}  (keep this link private)",
     "sale_registered": "Thank you for buying from {company}. Invoice {invoice}. Serial(s): {serials}. "
                        "Warranty valid till {warranty_end}. Message us here any time for support.",

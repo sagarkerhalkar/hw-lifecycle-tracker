@@ -32,9 +32,27 @@ def parse_update(update):
         media = f"telegram-file:{msg['photo'][-1]['file_id']}"
     elif msg.get("document"):
         media = f"telegram-file:{msg['document']['file_id']}"
-    contact_phone = (msg.get("contact") or {}).get("phone_number")
+    contact = msg.get("contact") or {}
+    # only the person's OWN number (Telegram's "Share my phone number" button) - never a forwarded contact card
+    contact_phone = contact.get("phone_number") if contact.get("user_id") and contact.get("user_id") == sender.get("id") \
+        else None
     return [{
         "channel": "telegram", "address": str(msg["chat"]["id"]), "display_name": name,
         "text": msg.get("text") or msg.get("caption") or "", "media_ref": media,
         "external_id": str(msg.get("message_id")), "phone": contact_phone,
     }]
+
+
+def ask_for_phone(chat_id, company="us"):
+    """Show Telegram's 'Share my phone number' button, so the chat is linked to the customer safely: Telegram itself
+    vouches that the number belongs to this user."""
+    token = current_app.config["TELEGRAM_BOT_TOKEN"]
+    if not token:
+        return "dry_run", "Telegram not configured"
+    r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json={
+        "chat_id": chat_id,
+        "text": f"To see your devices, warranty and tickets with {company}, tap the button below to share your "
+                "registered mobile number (only once).",
+        "reply_markup": {"keyboard": [[{"text": "Share my phone number", "request_contact": True}]],
+                         "one_time_keyboard": True, "resize_keyboard": True}}, timeout=15)
+    return ("sent", None) if r.ok else ("failed", r.text[:500])

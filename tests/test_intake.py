@@ -76,8 +76,8 @@ def test_unknown_sender_becomes_unverified_customer(app):
 
 
 def test_telegram_requires_secret_and_links_shared_phone(client, acme):
-    upd = {"update_id": 1, "message": {"message_id": 5, "chat": {"id": 999}, "from": {"first_name": "Ravi"},
-                                       "contact": {"phone_number": "+919876543210"}, "text": ""}}
+    upd = {"update_id": 1, "message": {"message_id": 5, "chat": {"id": 999}, "from": {"id": 31, "first_name": "Ravi"},
+                                       "contact": {"phone_number": "+919876543210", "user_id": 31}, "text": ""}}
     assert client.post("/webhooks/telegram", json=upd).status_code == 401
     r = client.post("/webhooks/telegram", json=upd, headers={"X-Telegram-Bot-Api-Secret-Token": "tg-secret"})
     assert r.status_code == 200
@@ -121,3 +121,44 @@ def test_classifier():
     assert intake.classify("where is my laptop") == "status"
     assert intake.classify("screen broken") == "issue"
     assert intake.classify("ok") == "unclear"
+
+
+def test_telegram_share_phone_links_chat_safely(app):
+    from app.channels import telegram
+    from app.services import assets as A
+    from app.services import intake
+
+    cid = A.create_customer("Tele Gram", "9822000111")
+    # a forwarded contact card (someone else's number) must not link the chat
+    upd = {"message": {"message_id": 1, "chat": {"id": 777}, "from": {"id": 42, "first_name": "Eve"},
+                       "contact": {"phone_number": "+919822000111", "user_id": 99}}}
+    m = telegram.parse_update(upd)[0]
+    assert m["phone"] is None
+    # the person's own number via the button links it
+    upd["message"]["contact"]["user_id"] = 42
+    upd["message"]["message_id"] = 2
+    m = telegram.parse_update(upd)[0]
+    r = intake.process(m)
+    assert r["intent"] == "linked" and "now linked" in r["reply"]
+    assert A.find_customer_by_identity("telegram", "777")["id"] == cid
+    r = intake.process({"channel": "telegram", "address": "777", "text": "STATUS", "external_id": "3"})
+    assert "no open tickets" in r["reply"]
+    upd2 = {"message": {"message_id": 4, "chat": {"id": 888}, "from": {"id": 50},
+                        "contact": {"phone_number": "+919000000000", "user_id": 50}}}
+    r = intake.process(telegram.parse_update(upd2)[0])
+    assert r["intent"] == "unlinked"
+
+
+def test_telegram_webhook_offers_phone_button_once(app, client, monkeypatch):
+    from app.channels import telegram
+
+    calls = []
+    monkeypatch.setattr(telegram, "ask_for_phone", lambda chat, company="": calls.append(chat))
+    app.config["TELEGRAM_WEBHOOK_SECRET"] = "s3"
+    body = {"message": {"message_id": 10, "chat": {"id": 555}, "from": {"id": 555}, "text": "hi"}}
+    h = {"X-Telegram-Bot-Api-Secret-Token": "s3"}
+    assert client.post("/webhooks/telegram", json=body, headers=h).status_code == 200
+    body["message"]["message_id"] = 11
+    client.post("/webhooks/telegram", json=body, headers=h)
+    assert calls == ["555"]
+    assert client.post("/webhooks/telegram", json=body, headers={"X-Telegram-Bot-Api-Secret-Token": "x"}).status_code == 401
