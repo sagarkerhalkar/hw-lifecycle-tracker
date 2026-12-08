@@ -188,3 +188,20 @@ def test_seed_with_my_number_reaches_my_phone_quietly(app):
     assert ("ticket_created", "918105977226") in events
     assert ("ticket_assigned", "918105977226") in events
     assert T.get(r["ticket_id"])["customer_id"] == sagar["id"]
+
+
+def test_ticket_updates_go_to_the_chat_the_ticket_came_from(app):
+    from app.db import one
+    from app.services import assets as A
+    from app.services import intake
+    from app.services import tickets as T
+
+    cid = A.create_customer("Two Chats", "9811100022")
+    A.add_identity(cid, "telegram", "4242", "Two")
+    pid = A.get_or_create_product("Samsung", "870 EVO", "ssd", 12)
+    A.create_asset("TWOCHAT1", pid, cid)
+    r = intake.process({"channel": "telegram", "address": "4242", "text": "TWOCHAT1 not detected", "external_id": "t1"})
+    T.set_status(r["ticket_id"], "received", "at the shop", "amit")
+    n = one("SELECT channel, recipient FROM notifications WHERE ticket_id = ? AND audience = 'customer' "
+            "ORDER BY id DESC", (r["ticket_id"],))
+    assert n["channel"] == "telegram" and n["recipient"] == "4242"

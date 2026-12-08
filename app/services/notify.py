@@ -186,6 +186,11 @@ def customer_event(customer_id, event, ctx=None, ticket_id=None, dedupe_key=None
     body = render(CUSTOMER_TEMPLATES, event, ctx)
     channels = [customer["preferred_channel"]] + [c for c in ("whatsapp", "telegram", "email")
                                                     if c != customer["preferred_channel"]]
+    # a ticket opened on WhatsApp or Telegram keeps talking there (the customer chose that chat for this job)
+    t = one("SELECT channel FROM tickets WHERE id = ?", (ticket_id,)) if ticket_id else None
+    if t and t["channel"] in ("whatsapp", "telegram", "email") and t["channel"] != channels[0]:
+        channels.remove(t["channel"])
+        channels.insert(0, t["channel"])
     sent, used = [], None
     for ch in channels:
         addr = A.customer_address(customer, ch)
