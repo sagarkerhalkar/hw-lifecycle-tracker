@@ -11,7 +11,20 @@ from .services import tickets as T
 from .util import today
 
 
-def seed():
+def seed(my_number=None):
+    """Demo data. my_number: your own mobile - it becomes customer Sagar's number (WhatsApp, and Telegram via
+    Share my phone number) and the owner login's alert number, so a practical test reaches your phone.
+    Nothing is sent while the demo is loaded (every message is recorded as a dry run)."""
+    from flask import g
+
+    g.quiet = True
+    try:
+        _seed(my_number)
+    finally:
+        g.quiet = False
+
+
+def _seed(my_number=None):
     if one("SELECT id FROM customers LIMIT 1"):
         return
     d = today()
@@ -73,7 +86,7 @@ def seed():
     A.receive_stock(hdd, ["ZA9999NEW1", "ZA9999NEW2"], "Ingram Micro", "IM/88123")
 
     # Custom-built PC with its parts recorded at sale, plus accessories tracked by tag and cables by quantity
-    gamer = A.create_customer("Rohan Gaming Studio", "9890011223", "rohan@studio.example", None, "Baner, Pune")
+    gamer = A.create_customer("Rohan Gaming Studio", "9890055667", "rohan@studio.example", None, "Baner, Pune")
     mouse = A.get_or_create_product("Logitech", "MK270 combo", "keyboard", 12)
     cable = A.get_or_create_product("Generic", "HDMI cable 1.5m", "cable", 6)
     invoicing.create_invoice(gamer, [
@@ -89,7 +102,7 @@ def seed():
 
     # Disk failed -> ticket -> replaced from stock under warranty; trace kept on the PC
     pc = A.get_asset_by_serial("PCR7-0001")
-    res = intake.process({"channel": "whatsapp", "address": "919890011223", "display_name": "Rohan",
+    res = intake.process({"channel": "whatsapp", "address": "919890055667", "display_name": "Rohan",
                           "text": "PCR7-0001 hard disk making clicking noise, files not opening", "media_ref": None,
                           "external_id": "demo-wa-2"})
     T.set_status(res["ticket_id"], "received", "Customer dropped the PC", "demo")
@@ -154,12 +167,13 @@ def seed():
     A.add_component(asm["id"], "ssd", "Samsung", "980 500GB NVMe", "S64DNX0T500001", 60, source="demo")
     A.add_component(asm["id"], "psu", "Antec", "VP550", "ANT550VP0001", 36, source="demo")
 
-    _three_stories(d)
+    _three_stories(d, my_number)
 
     # Staff logins (the owner comes from ADMIN_USER / ADMIN_PASSWORD)
     from .services import users as U
 
     U.ensure_owner()
+    owner_alerts_to(my_number)
     for uname, name, role in (("amit", "Amit (service engineer)", "service"), ("meena", "Meena (sales)", "sales")):
         if not U.by_name(uname):
             U.create(uname, os.environ.get("DEMO_PASSWORD") or "demo1234", role, name)
@@ -196,7 +210,7 @@ def seed():
     commit()
 
 
-def _three_stories(d):
+def _three_stories(d, my_number=None):
     """The owner's three stories, ready to try (see docs/TESTING.md, Part B2).
 
     1 Sagar - Dell laptop under OEM warranty -> nearest Dell service centre (Pune)
@@ -222,7 +236,7 @@ def _three_stories(d):
     V.save_vendor("Supertron - SMPS service", "distributor", "service@supertron.example", "033-4000 2222",
                   address="Lamington Road, Mumbai 400004", sla_days=8, city="Mumbai", pincode="400004", part_types="psu")
 
-    sagar = A.create_customer("Sagar Kerhalkar", "9890011223", "sagar@example.com", None,
+    sagar = A.create_customer("Sagar Kerhalkar", _digits10(my_number) or "9890011223", "sagar@example.com", None,
                               "Flat 4, Sus Road, Pashan, Pune 411021", city="Pune", pincode="411021")
     invoicing.create_invoice(sagar, [
         {"brand": "Dell", "model": "Inspiron 15 3530", "category": "laptop", "qty": 1, "unit_price": 58000,
@@ -245,3 +259,19 @@ def _three_stories(d):
                                        ("psu", "Antec", "VP550 SMPS", "ANTVP550R01"),
                                        ("motherboard", "Gigabyte", "B660M DS3H", "GBB660R01")):
         A.add_component(pc["id"], part, brand, model, serial, 0, source="demo")
+
+
+def _digits10(number):
+    """'+91 81059 77226' -> '8105977226' (the last 10 digits); empty -> None."""
+    d = "".join(ch for ch in (number or "") if ch.isdigit())
+    return d[-10:] if len(d) >= 10 else None
+
+
+def owner_alerts_to(number):
+    """The owner login gets job and courier alerts on this WhatsApp number."""
+    from .services import users as U
+
+    d = _digits10(number)
+    if d:
+        U.ensure_owner()
+        run("UPDATE users SET phone = ? WHERE role = 'owner' AND (phone IS NULL OR phone = '')", ("91" + d,))

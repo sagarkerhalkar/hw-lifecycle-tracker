@@ -96,6 +96,7 @@ TEAM_TEMPLATES = {
     "quote_declined": "Customer DECLINED quote on ticket {ticket}.",
     "renewal_interest": "{customer} wants to renew cover for {serial}. Call them back.",
     "feedback": "Feedback on ticket {ticket}: {rating}/5 from {customer}.",
+    "payment_in": "Payment {amount} received by {method} from {customer} on {invoice}. Balance {balance}.",
     "vendor_no_response": "Vendor {vendor} has not issued an RMA number for {rma} ({serial}) in {days} days.",
     "vendor_overdue": "OVERDUE at vendor: {rma} ({serial}) with {vendor} since {dispatched}, expected {expected}. "
                       "Ticket {ticket}.",
@@ -126,9 +127,17 @@ def _sender(channel):
 CHANNEL_FEATURE = {"telegram": "telegram", "google_chat": "google_chat"}
 
 
+def g_get(name):
+    from flask import g, has_app_context
+
+    return has_app_context() and getattr(g, name, False)
+
+
 def _deliver(channel, recipient, body, subject=None):
     from ..licensing import has_feature
 
+    if g_get("quiet"):  # demo data being loaded: record, never send (no surprise messages to real phones)
+        return "dry_run", "demo data - not sent"
     if channel in CHANNEL_FEATURE and not has_feature(CHANNEL_FEATURE[channel]):
         return "skipped", f"{channel} is not included in this licence edition"
     send = _sender(channel)

@@ -30,9 +30,9 @@ def assign(ticket_id, username, due_date=None, actor="staff"):
     if username and username != t["assigned_to"]:
         from . import notify
 
-        notify.team_event("ticket_assigned", {"ticket": t["number"], "user": username, "subject": t["subject"],
-                                              "due": due_date or t["due_date"] or "-"}, ticket_id,
-                          dedupe_key=f"asg:{ticket_id}:{username}")
+        notify.staff_event("ticket_assigned", {"ticket": t["number"], "user": username, "subject": t["subject"],
+                                               "due": due_date or t["due_date"] or "-"}, ticket_id,
+                           dedupe_key=f"asg:{ticket_id}:{username}")
 
 
 def my_jobs(username):

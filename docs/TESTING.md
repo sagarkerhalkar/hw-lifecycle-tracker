@@ -39,6 +39,8 @@ The release starts with an empty database. For demo data, use Option 2, or run `
 ```
 pip install -r requirements.txt
 python run.py --seed --open
+# your own phone as demo customer Sagar (WhatsApp + Telegram) and as the owner's alert number:
+python run.py --seed --my-number 8105977226 --open
 ```
 
 4. The browser opens with demo data loaded. Log in with any of these:

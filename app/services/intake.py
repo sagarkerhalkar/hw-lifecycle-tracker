@@ -433,7 +433,7 @@ def _continue(state, data, ctx):
             _set_conv(ctx["channel"], ctx["address"], "idle")
             tk = T.get(data["ticket_id"])
             T.add_note(tk["id"], f"Customer rating: {t}/5", "customer")
-            notify.team_event("feedback", T.context(tk, rating=t), tk["id"], dedupe_key=f"fb:{tk['id']}")
+            notify.staff_event("feedback", T.context(tk, rating=t), tk["id"], dedupe_key=f"fb:{tk['id']}")
             return {"reply": "Thank you for your feedback!", "ticket_id": tk["id"], "customer_id": tk["customer_id"],
                     "intent": "feedback"}
         _set_conv(ctx["channel"], ctx["address"], "idle")

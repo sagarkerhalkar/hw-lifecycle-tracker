@@ -138,7 +138,7 @@ def act(vendor, rid, action, form):
 
         costing.add_cost(r["ticket_id"], "oem", charge, f"{vendor['name']} charge on {r['number']}", who)
         msg += f"; charge {charge} recorded"
-    notify.team_event("vendor_portal_update", {"vendor": vendor["name"], "rma": r["number"],
-                                               "update": msg + (f" - {note}" if note and action != "note" else "")},
-                      r["ticket_id"])
+    notify.staff_event("vendor_portal_update", {"vendor": vendor["name"], "rma": r["number"],
+                                                "update": msg + (f" - {note}" if note and action != "note" else "")},
+                       r["ticket_id"])
     return msg

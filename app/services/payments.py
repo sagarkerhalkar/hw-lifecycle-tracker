@@ -75,6 +75,11 @@ def record(invoice_id, amount, method="cash", reference=None, paid_on=None, acto
         notify.customer_event(inv["customer_id"], "payment_received", {
             "invoice": inv["number"], "amount": money(amount), "method": METHODS[method],
             "balance": money(max(due - amount, 0)), "next": nxt}, inv["ticket_id"], dedupe_key=f"pay:{pid}")
+        notify.staff_event("payment_in", {"invoice": inv["number"], "amount": money(amount), "method": METHODS[method],
+                                          "customer": (one("SELECT name FROM customers WHERE id = ?",
+                                                           (inv["customer_id"],)) or {"name": "-"})["name"],
+                                          "balance": money(max(due - amount, 0))}, inv["ticket_id"],
+                           dedupe_key=f"payin:{pid}")
     return pid
 
 

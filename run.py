@@ -48,6 +48,9 @@ def main():
     p.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
     p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5000)))
     p.add_argument("--seed", action="store_true", help="load demo data if the database is empty")
+    p.add_argument("--my-number", default=os.environ.get("DEMO_MY_NUMBER", ""),
+                   help="with --seed: your own mobile becomes demo customer Sagar's number and the owner's alert "
+                        "number, so the WhatsApp / Telegram tests reach your phone (e.g. 8105977226)")
     p.add_argument("--open", action="store_true", help="open the browser")
     p.add_argument("--jobs-every", type=int, default=int(os.environ.get("JOBS_EVERY_MINUTES", 15)),
                    help="minutes between scheduled checks (0 = off, use cron instead)")
@@ -85,7 +88,7 @@ def main():
         from app.seed import seed
 
         with app.app_context():
-            seed()
+            seed(my_number=a.my_number or None)
     if a.jobs_every > 0:
         threading.Thread(target=scheduler, args=(app, a.jobs_every), daemon=True).start()
 

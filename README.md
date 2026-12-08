@@ -48,7 +48,8 @@ and any device, online or offline.
 git clone https://github.com/sagarkerhalkar/hw-lifecycle-tracker.git
 cd hw-lifecycle-tracker
 pip install -r requirements.txt
-python run.py --seed --open        # demo data; log in with admin / admin (also ravi / demo1234 service, meena / demo1234 sales)
+python run.py --seed --open        # demo data; log in with admin / admin (also amit / demo1234 service, meena / demo1234 sales)
+python run.py --seed --my-number 98xxxxxxxx --open   # same, with YOUR mobile as customer Sagar and as the owner's alert number
 ```
 
 Then open **Inbox → Test the bot** and send `hi`, `Laptop DL5440A1 screen flickering`, `STATUS` or

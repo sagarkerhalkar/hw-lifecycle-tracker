@@ -162,3 +162,29 @@ def test_telegram_webhook_offers_phone_button_once(app, client, monkeypatch):
     client.post("/webhooks/telegram", json=body, headers=h)
     assert calls == ["555"]
     assert client.post("/webhooks/telegram", json=body, headers={"X-Telegram-Bot-Api-Secret-Token": "x"}).status_code == 401
+
+
+def test_seed_with_my_number_reaches_my_phone_quietly(app):
+    from app.db import all_, one
+    from app.seed import seed
+    from app.services import assets as A
+    from app.services import intake
+    from app.services import tickets as T
+    from app.services import workshop as W
+
+    seed(my_number="+91 81059 77226")
+    sagar = A.find_customer_by_identity("whatsapp", "918105977226")
+    assert sagar and sagar["name"] == "Sagar Kerhalkar"
+    assert one("SELECT phone FROM users WHERE role = 'owner'")["phone"] == "918105977226"
+    assert not one("SELECT 1 FROM notifications WHERE status = 'sent'")  # demo load sends nothing
+    # Rohan no longer shares Sagar's old number
+    assert A.find_customer_by_identity("whatsapp", "919890055667")["name"].startswith("Rohan")
+    # owner (same number) is told about a new complaint and the engineer about a job
+    r = intake.process({"channel": "whatsapp", "address": "918105977226", "text": "DLINSP3530S1 not booting",
+                        "external_id": "x1"})
+    W.assign(r["ticket_id"], "amit")
+    events = {(n["event"], n["recipient"]) for n in all_("SELECT event, recipient FROM notifications WHERE ticket_id = ?",
+                                                          (r["ticket_id"],))}
+    assert ("ticket_created", "918105977226") in events
+    assert ("ticket_assigned", "918105977226") in events
+    assert T.get(r["ticket_id"])["customer_id"] == sagar["id"]

@@ -127,7 +127,7 @@ def create(customer_id, subject, asset_id=None, description=None, ttype="repair"
     t = get(tid)
     if notify_customer:
         notify.customer_event(customer_id, "ticket_created", context(t), tid, dedupe_key=f"tc:{tid}")
-    notify.team_event("ticket_created", context(t), tid, dedupe_key=f"tc-team:{tid}")
+    notify.staff_event("ticket_created", context(t), tid, dedupe_key=f"tc-team:{tid}")
     return tid
 
 
@@ -193,7 +193,7 @@ def customer_decision(ticket_id, approve, actor="customer"):
         return t
     t = set_status(ticket_id, "approved" if approve else "declined",
                    "Customer approved the quote" if approve else "Customer declined the quote", actor)
-    notify.team_event("quote_approved" if approve else "quote_declined", context(t), ticket_id,
+    notify.staff_event("quote_approved" if approve else "quote_declined", context(t), ticket_id,
                       dedupe_key=f"qd:{ticket_id}")
     if approve and t["quote_amount"] and current_app.config.get("AUTO_INVOICE_ON_APPROVAL", True) and not one(
             "SELECT id FROM invoices WHERE ticket_id = ? AND status != 'cancelled'", (ticket_id,)):
