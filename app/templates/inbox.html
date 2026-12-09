@@ -11,7 +11,11 @@
     <td>{{ '&larr;'|safe if m.direction == 'in' else '&rarr;'|safe }} {{ m.customer or m.display_name or m.address }}{% if m.customer and not m.verified %} <span class="badge b-warn">unverified</span>{% endif %}
       <br><span class="muted" style="font-size:12px">{{ m.address }}</span></td>
     <td>{{ (m.body or '')[:160] }}{% if m.intent %} <span class="badge">{{ m.intent }}</span>{% endif %}
-      {% if m.direction == 'in' and not m.handled %} <span class="badge b-warn">needs a human</span>{% endif %}</td>
+      {% if m.direction == 'in' and not m.handled %} <span class="badge b-warn">needs a human</span>{% endif %}
+      {% if m.direction == 'out' and m.delivery == 'failed' %} <span class="badge b-bad">NOT delivered</span>
+        <div style="font-size:12px;color:#b91c1c">{{ m.delivery_error }}</div>
+      {% elif m.direction == 'out' and m.delivery == 'dry_run' %} <span class="badge">not sent: {{ m.delivery_error or 'channel not set up' }}</span>
+      {% elif m.direction == 'out' and m.delivery == 'sent' %} <span class="badge b-good">sent</span>{% endif %}</td>
     <td>{% if m.ticket %}<a href="{{ url_for('ui.ticket', tid=m.ticket_id) }}">{{ m.ticket }}</a>{% endif %}</td>
     <td>{% if m.direction == 'in' and not m.customer_id %}
       <form method="post" class="row" style="min-width:220px"><input type="hidden" name="action" value="link"><input type="hidden" name="channel" value="{{ m.channel }}"><input type="hidden" name="address" value="{{ m.address }}">

@@ -29,6 +29,8 @@ def close_db(_exc=None):
 MIGRATIONS = [
     # (table, column, definition) - added to databases created by older versions
     ("notifications", "attempts", "INTEGER NOT NULL DEFAULT 1"),
+    ("messages", "delivery", "TEXT"),          # v1.5: sent | failed | dry_run for messages we send
+    ("messages", "delivery_error", "TEXT"),
     ("products", "kind", "TEXT NOT NULL DEFAULT 'system'"),
     ("products", "part_type", "TEXT"),
     ("products", "tracking", "TEXT NOT NULL DEFAULT 'serial'"),

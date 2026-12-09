@@ -224,3 +224,14 @@ def test_invoice_form_can_search_stock(app, staff):
     assert [r["serial"] for r in staff.get("/stock/search?q=40A2").get_json()] == ["DL5440A2"]
     page = staff.get("/invoices/new").get_data(as_text=True)
     assert "Pick the unit from your stock" in page and "stockdl_N" in page
+
+
+def test_inbox_shows_why_a_reply_was_not_delivered(app, staff, monkeypatch):
+    import app.services.notify as N
+
+    monkeypatch.setattr(N, "_deliver", lambda *a, **k: ("failed", '{"error":{"message":"Error validating access '
+                                                                     'token","type":"OAuthException","code":190}}'))
+    intake.process({"channel": "whatsapp", "address": "919000011111", "text": "hi", "external_id": "d1"})
+    commit()
+    page = staff.get("/inbox").get_data(as_text=True)
+    assert "NOT delivered" in page and "token has expired or is wrong" in page

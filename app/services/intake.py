@@ -69,13 +69,38 @@ def expect_reply(customer_id, state, data):
 
 # ---------- helpers ----------
 
+def _lookalike(serial):
+    return serial.upper().replace("O", "0").replace("I", "1").replace("L", "1")
+
+
+def device_named_in(text, options):
+    """'my samsung ssd is dead' -> the one device whose brand / model / category the words point to, else None."""
+    words = set(re.findall(r"[a-z0-9]+", (text or "").lower()))
+    if not words:
+        return None
+    scored = []
+    for a in options:
+        kind = (a["category"] if "category" in a.keys() else "") or ""
+        names = set(re.findall(r"[a-z0-9]+", f"{a['brand'] or ''} {a['model'] or ''} {kind}".lower()))
+        scored.append((len(words & names), a))
+    best = max((n for n, _ in scored), default=0)
+    hits = [a for n, a in scored if n == best]
+    return hits[0] if best and len(hits) == 1 else None
+
+
 def find_serial(text, customer_id=None):
     """Find a known serial number anywhere in the text (customer's own devices first)."""
     upper = (text or "").upper()
     tokens = set(re.findall(r"[A-Z0-9][A-Z0-9-]{3,}", upper))
     if customer_id:
-        for a in A.customer_assets(customer_id):
+        mine = A.customer_assets(customer_id)
+        for a in mine:
             if a["serial"] in tokens or a["serial"] in upper:
+                return one("SELECT * FROM assets WHERE id = ?", (a["id"],))
+        # people type O for 0 and I / L for 1 from stickers: forgive that for the customer's own devices
+        loose = {_lookalike(t) for t in tokens}
+        for a in mine:
+            if len(a["serial"]) >= 6 and _lookalike(a["serial"]) in loose:
                 return one("SELECT * FROM assets WHERE id = ?", (a["id"],))
     for tok in sorted(tokens, key=len, reverse=True):
         a = A.get_asset_by_serial(tok)
@@ -340,8 +365,9 @@ def _issue(ctx, asset=None, issue_text=None):
 
     if not asset:
         options = [a for a in A.customer_assets(c["id"]) if a["status"] != "retired"]
-        if len(options) == 1:
-            asset = one("SELECT * FROM assets WHERE id = ?", (options[0]["id"],))
+        named = device_named_in(text, options) if len(options) > 1 else None
+        if len(options) == 1 or named:
+            asset = one("SELECT * FROM assets WHERE id = ?", ((named or options[0])["id"],))
         elif len(options) > 1:
             _set_conv(ctx["channel"], ctx["address"], "awaiting_serial",
                       {"issue": text, "options": [a["id"] for a in options[:9]], "customer_id": c["id"]})

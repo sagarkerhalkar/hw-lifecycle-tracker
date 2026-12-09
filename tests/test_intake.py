@@ -229,3 +229,20 @@ def test_demo_customers_with_made_up_numbers_are_never_messaged(app):
     assert sent == ["918105977226"]
     n = one("SELECT status, error FROM notifications WHERE customer_id = ? ORDER BY id DESC", (rohan["id"],))
     assert n["status"] == "dry_run" and "demo customer" in n["error"]
+
+
+def test_bot_forgives_o_for_zero_and_understands_device_words(app):
+    from app.services import assets as A
+    from app.services import intake
+
+    cid = A.create_customer("Typo Person", "9876500001")
+    lap = A.get_or_create_product("Dell", "Inspiron 15 3530", "laptop", 12)
+    ssd = A.get_or_create_product("Samsung", "870 EVO 1TB", "ssd", 36)
+    A.create_asset("DLTYPO3530S1", lap, cid)
+    A.create_asset("S6PNNS0T1TB009", ssd, cid)
+    r = intake.process({"channel": "whatsapp", "address": "919876500001", "external_id": "o1",
+                        "text": "Samsung ssd s6pnnsot1tb009 not working"})
+    assert "Which device" not in r["reply"] and "S6PNNS0T1TB009" in r["reply"]
+    r = intake.process({"channel": "whatsapp", "address": "919876500001", "external_id": "o2",
+                        "text": "my laptop is not charging"})
+    assert "Which device" not in r["reply"] and "DLTYPO3530S1" in r["reply"]

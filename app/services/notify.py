@@ -177,9 +177,30 @@ def _record_and_send(event, channel, recipient, body, audience, customer_id=None
     run("UPDATE notifications SET status = ?, error = ?, sent_at = ? WHERE id = ?",
         (status, error, now_s() if status in ("sent", "dry_run") else None, nid))
     if audience == "customer":
-        run("INSERT INTO messages(channel, direction, address, customer_id, ticket_id, body, handled, created_at)"
-            " VALUES(?,?,?,?,?,?,1,?)", (channel, "out", recipient or "-", customer_id, ticket_id, body, now_s()))
+        run("INSERT INTO messages(channel, direction, address, customer_id, ticket_id, body, handled, created_at,"
+            " delivery, delivery_error) VALUES(?,?,?,?,?,?,1,?,?,?)",
+            (channel, "out", recipient or "-", customer_id, ticket_id, body, now_s(), status, _plain_error(error)))
+    if status == "failed":
+        current_app.logger.warning("Message to %s on %s NOT delivered: %s", recipient, channel, _plain_error(error))
     return nid
+
+
+def _plain_error(error):
+    """Turn a channel's raw error into a line a shop owner can act on."""
+    if not error:
+        return None
+    e = str(error)
+    hints = [("131030", "this number is not in the test number's recipient list (Meta > API Setup > To)"),
+             ("190", "the WhatsApp token has expired or is wrong - make a new one and put it in WHATSAPP_TOKEN"),
+             ("OAuthException", "the WhatsApp token has expired or is wrong - make a new one and put it in "
+                                "WHATSAPP_TOKEN"),
+             ("131047", "more than 24 hours since the customer's last message - set WHATSAPP_FALLBACK_TEMPLATE"),
+             ('"code":100,', "WHATSAPP_PHONE_NUMBER_ID is wrong (copy the Phone number ID, not the phone number)"),
+             ("chat not found", "this Telegram chat has not started the bot")]
+    for code, hint in hints:
+        if code in e:
+            return f"{hint} ({e[:160]})"
+    return e[:300]
 
 
 def render(templates, event, ctx):

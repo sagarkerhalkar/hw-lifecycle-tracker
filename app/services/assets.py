@@ -354,7 +354,7 @@ def customer_assets(customer_id, top_level=True):
     """The customer's devices (parts inside them are listed on each device)."""
     q = ",".join("?" * len(INACTIVE))
     return all_(
-        "SELECT a.*, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id"
+        "SELECT a.*, p.brand, p.model, p.category FROM assets a LEFT JOIN products p ON p.id = a.product_id"
         f" WHERE a.customer_id = ? AND a.status NOT IN ({q})"
         + (" AND a.parent_asset_id IS NULL" if top_level else "") + " ORDER BY a.id",
         (customer_id, *INACTIVE),
