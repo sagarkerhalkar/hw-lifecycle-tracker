@@ -56,10 +56,18 @@ Write-Host "Allowing port 5000 through Windows Firewall so phones on your networ
 try { New-NetFirewallRule -DisplayName "HW Lifecycle Tracker" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -ErrorAction Stop | Out-Null } catch { Write-Host "(run as Administrator to add the firewall rule)" }
 
 if ($Startup) {
-  $action = New-ScheduledTaskAction -Execute "$Root\start.bat"
+  # Runs as SYSTEM: starts at boot even before anyone logs in, never stopped after 72 hours (Windows' default limit),
+  # and restarted within a minute if it ever stops.
+  $action = New-ScheduledTaskAction -Execute "$Root\start.bat" -WorkingDirectory "$Root"
   $trigger = New-ScheduledTaskTrigger -AtStartup
-  Register-ScheduledTask -TaskName "HW Lifecycle Tracker" -Action $action -Trigger $trigger -RunLevel Highest -Force | Out-Null
-  Write-Host "Will start automatically with Windows."
+  $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
+  Register-ScheduledTask -TaskName "HW Lifecycle Tracker" -Action $action -Trigger $trigger -Principal $principal `
+    -Settings $settings -Force | Out-Null
+  Start-ScheduledTask -TaskName "HW Lifecycle Tracker"
+  Write-Host "Will start automatically with Windows (task 'HW Lifecycle Tracker'). Stop it with:"
+  Write-Host "  Stop-ScheduledTask -TaskName 'HW Lifecycle Tracker'"
 }
 Write-Host ""
 Write-Host "Done. Start with:  start.bat        (first time with demo data: start.bat --seed)"
