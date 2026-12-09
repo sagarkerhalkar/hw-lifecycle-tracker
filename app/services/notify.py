@@ -127,6 +127,17 @@ def _sender(channel):
 CHANNEL_FEATURE = {"telegram": "telegram", "google_chat": "google_chat"}
 
 
+def _demo_blocked(customer_id):
+    """With demo data loaded, demo customers have made-up phone numbers that may belong to real people: messages to
+    them are only recorded. The one demo customer given your own number (run.py --seed --my-number) is reached for
+    real. Remove the setting 'demo_data' (or start without demo data) for normal use."""
+    from ..db import get_setting
+
+    if not get_setting("demo_data"):
+        return False
+    return str(customer_id or "") != (get_setting("demo_real_customer") or "")
+
+
 def g_get(name):
     from flask import g, has_app_context
 
@@ -153,12 +164,16 @@ def _record_and_send(event, channel, recipient, body, audience, customer_id=None
                      dedupe_key=None, subject=None):
     if dedupe_key and one("SELECT id FROM notifications WHERE dedupe_key = ?", (dedupe_key,)):
         return None
+    if audience == "customer" and _demo_blocked(customer_id):
+        recipient_note = "demo customer - made-up number, not sent"
+    else:
+        recipient_note = None
     nid = run(
         "INSERT INTO notifications(event, dedupe_key, customer_id, ticket_id, audience, channel, recipient, body, created_at)"
         " VALUES(?,?,?,?,?,?,?,?,?)",
         (event, dedupe_key, customer_id, ticket_id, audience, channel, recipient, body, now_s()),
     )
-    status, error = _deliver(channel, recipient, body, subject)
+    status, error = ("dry_run", recipient_note) if recipient_note else _deliver(channel, recipient, body, subject)
     run("UPDATE notifications SET status = ?, error = ?, sent_at = ? WHERE id = ?",
         (status, error, now_s() if status in ("sent", "dry_run") else None, nid))
     if audience == "customer":

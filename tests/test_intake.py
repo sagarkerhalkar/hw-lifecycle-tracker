@@ -205,3 +205,27 @@ def test_ticket_updates_go_to_the_chat_the_ticket_came_from(app):
     n = one("SELECT channel, recipient FROM notifications WHERE ticket_id = ? AND audience = 'customer' "
             "ORDER BY id DESC", (r["ticket_id"],))
     assert n["channel"] == "telegram" and n["recipient"] == "4242"
+
+
+def test_demo_customers_with_made_up_numbers_are_never_messaged(app):
+    from app.db import one
+    from app.seed import seed
+    from app.services import assets as A
+    from app.services import notify
+
+    app.config["WHATSAPP_TOKEN"] = "x"
+    seed(my_number="8105977226")
+    rohan = A.find_customer_by_identity("whatsapp", "919890055667")
+    sagar = A.find_customer_by_identity("whatsapp", "918105977226")
+    sent = []
+    import app.services.notify as N
+    orig = N._deliver
+    N._deliver = lambda *a, **k: (sent.append(a[1]) or ("sent", None))
+    try:
+        notify.customer_event(rohan["id"], "portal_link", {"portal_url": "u", "name": "R"})
+        notify.customer_event(sagar["id"], "portal_link", {"portal_url": "u", "name": "S"})
+    finally:
+        N._deliver = orig
+    assert sent == ["918105977226"]
+    n = one("SELECT status, error FROM notifications WHERE customer_id = ? ORDER BY id DESC", (rohan["id"],))
+    assert n["status"] == "dry_run" and "demo customer" in n["error"]

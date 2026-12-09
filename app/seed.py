@@ -236,8 +236,13 @@ def _three_stories(d, my_number=None):
     V.save_vendor("Supertron - SMPS service", "distributor", "service@supertron.example", "033-4000 2222",
                   address="Lamington Road, Mumbai 400004", sla_days=8, city="Mumbai", pincode="400004", part_types="psu")
 
+    from .db import set_setting as _set
+
+    _set("demo_data", "1")  # demo customers have made-up numbers: never message them for real
     sagar = A.create_customer("Sagar Kerhalkar", _digits10(my_number) or "9890011223", "sagar@example.com", None,
                               "Flat 4, Sus Road, Pashan, Pune 411021", city="Pune", pincode="411021")
+    if my_number:
+        _set("demo_real_customer", str(sagar))  # only this demo customer (your own phone) gets real messages
     invoicing.create_invoice(sagar, [
         {"brand": "Dell", "model": "Inspiron 15 3530", "category": "laptop", "qty": 1, "unit_price": 58000,
          "serials": "DLINSP3530S1", "warranty_months": 12}], (d - timedelta(days=60)).isoformat())
