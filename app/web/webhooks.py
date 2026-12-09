@@ -39,6 +39,9 @@ def whatsapp_verify():
 @bp.post("/webhooks/whatsapp")
 def whatsapp_in():
     if not whatsapp.verify_signature(request.get_data(), request.headers.get("X-Hub-Signature-256")):
+        # say why on the app's console window: a wrong App secret otherwise looks like "messages never arrive"
+        current_app.logger.warning("WhatsApp message REJECTED: its signature does not match WHATSAPP_APP_SECRET in "
+                                   ".env. Copy the App secret again from Meta (App settings > Basic) and restart.")
         abort(401)
     _process_all(whatsapp.parse_webhook(request.get_json(silent=True) or {}))
     return "ok", 200  # always 200 quickly, or Meta retries
@@ -50,6 +53,8 @@ def whatsapp_in():
 def telegram_in():
     secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
     if not hmac.compare_digest(secret, current_app.config["TELEGRAM_WEBHOOK_SECRET"]):
+        current_app.logger.warning("Telegram update REJECTED: the secret_token in setWebhook does not match "
+                                   "TELEGRAM_WEBHOOK_SECRET in .env.")
         abort(401)
     msgs = telegram.parse_update(request.get_json(silent=True) or {})
     results = _process_all(msgs)
