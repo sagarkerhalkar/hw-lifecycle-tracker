@@ -51,7 +51,13 @@ robocopy $src.FullName $Root /E /NFL /NDL /NJH /NJS /NP /R:2 /W:2 `
   /XD instance .venv wheels backups .git /XF .env MY-LOGINS.txt start.bat | Out-Null
 if ($LASTEXITCODE -ge 8) { Write-Host "Copy fail hua (code $LASTEXITCODE). Koi file khuli to nahi?" -ForegroundColor Red; return }
 $pip = Join-Path $Root ".venv\Scripts\pip.exe"
-if (Test-Path $pip) { & $pip install -q -r (Join-Path $Root "requirements.txt") 2>$null | Out-Null }
+if (Test-Path $pip) {
+  # pip prints notices on stderr; Windows PowerShell 5 would treat them as errors, so run it through cmd and ignore them
+  $ErrorActionPreference = "Continue"
+  cmd /c "`"$pip`" install -q --disable-pip-version-check -r `"$Root\requirements.txt`" >nul 2>&1"
+  if ($LASTEXITCODE -ne 0) { Write-Host "   (packages not updated - no internet? app will still start)" -ForegroundColor Yellow }
+  $ErrorActionPreference = "Stop"
+}
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 
 # the one-word command: hwupdate (WindowsApps is already on every user's PATH)
