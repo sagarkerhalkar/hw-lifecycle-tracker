@@ -4,7 +4,7 @@
 <link rel="manifest" href="{{ url_for('hooks.manifest') }}">
 <link rel="icon" href="{{ url_for('hooks.brand_logo') if brand.has_logo else url_for('static', filename='icon-192.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=version) }}">
 <style>:root { --accent: {{ brand.brand_color }}; --side: {{ brand.brand_sidebar_color }}; }</style>
-<script src="{{ url_for('static', filename='scan.js') }}" defer></script>
+<script src="{{ url_for('static', filename='scan.js', v=version) }}" defer></script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(() => {}); }</script>
