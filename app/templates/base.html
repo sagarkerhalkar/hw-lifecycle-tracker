@@ -5,57 +5,55 @@
   <title>{% block title %}{{ brand.brand_product_name }}{% endblock %} · {{ company }}</title>
 </head>
 <body>
+{% macro icon(name) %}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ nav.icons[name] }}"/></svg>{% endmacro %}
+<input type="checkbox" id="navtoggle" class="navtoggle" aria-label="Menu">
 <div class="layout">
-  <nav class="side">
-    {% if brand.has_logo %}<img class="brand-logo" src="{{ url_for('hooks.brand_logo') }}" alt="{{ company }}">{% endif %}
-    <div class="brand">{{ company }}<div style="font-weight:400;font-size:12px;color:#94a3b8">{{ brand.brand_product_name }}</div></div>
-    {% set ep = request.endpoint or '' %}
-    <a href="{{ url_for('ui.dashboard') }}" class="{{ 'active' if ep == 'ui.dashboard' }}">Dashboard</a>
-    <a href="{{ url_for('ui.inbox') }}" class="{{ 'active' if ep == 'ui.inbox' }}">Inbox (all channels)</a>
-    <a href="{{ url_for('ui.tickets_list') }}" class="{{ 'active' if ep.startswith('ui.ticket') }}">Tickets</a>
-    <a href="{{ url_for('ui.my_jobs') }}" class="{{ 'active' if ep == 'ui.my_jobs' }}">My jobs</a>
-    <a href="{{ url_for('ui.courier_desk') }}" class="{{ 'active' if ep == 'ui.courier_desk' }}">Courier follow-up</a>
-    <a href="{{ url_for('ui.shipments') }}" class="{{ 'active' if ep == 'ui.shipments' }}">Shipments</a>
-    <a href="{{ url_for('ui.rmas') }}" class="{{ 'active' if ep in ('ui.rmas', 'ui.rma') }}">Vendor RMAs</a>
-    <a href="{{ url_for('ui.vendors') }}" class="{{ 'active' if ep == 'ui.vendors' }}">Vendors</a>
-    <div class="sep"></div>
-    <a href="{{ url_for('ui.invoices') }}" class="{{ 'active' if ep.startswith('ui.invoice') }}">Invoices</a>
-    <a href="{{ url_for('ui.billing_sync_page') }}" class="{{ 'active' if ep == 'ui.billing_sync_page' }}">Billing sync</a>
-    <a href="{{ url_for('ui.outstanding') }}" class="{{ 'active' if ep == 'ui.outstanding' }}">Payments due</a>
-    <a href="{{ url_for('ui.analytics') }}" class="{{ 'active' if ep == 'ui.analytics' }}">Analytics</a>
-    <a href="{{ url_for('ui.reports') }}" class="{{ 'active' if ep == 'ui.reports' }}">Reports</a>
-    <a href="{{ url_for('ui.renewals') }}" class="{{ 'active' if ep == 'ui.renewals' }}">Renewals (AMC)</a>
-    <a href="{{ url_for('ui.assets_list') }}" class="{{ 'active' if ep.startswith('ui.asset') }}">Assets &amp; parts</a>
-    <a href="{{ url_for('ui.stock') }}" class="{{ 'active' if ep == 'ui.stock' }}">Stock inward</a>
-    <a href="{{ url_for('ui.products') }}" class="{{ 'active' if ep == 'ui.products' }}">Products</a>
-    <a href="{{ url_for('ui.customers') }}" class="{{ 'active' if ep.startswith('ui.customer') }}">Customers</a>
-    <a href="{{ url_for('ui.contracts') }}" class="{{ 'active' if ep == 'ui.contracts' }}">Warranty &amp; AMC</a>
-    <div class="sep"></div>
-    <a href="{{ url_for('ui.notifications') }}" class="{{ 'active' if ep == 'ui.notifications' }}">Notification log</a>
-    <a href="{{ url_for('ui.settings') }}" class="{{ 'active' if ep == 'ui.settings' }}">Channels &amp; setup</a>
-    {% if role in ('owner', 'manager') %}
-    <a href="{{ url_for('ui.system') }}" class="{{ 'active' if ep == 'ui.system' }}">System &amp; backups</a>
-    <a href="{{ url_for('ui.data_import') }}" class="{{ 'active' if ep == 'ui.data_import' }}">Import data</a>
-    <a href="{{ url_for('ui.trash_page') }}" class="{{ 'active' if ep == 'ui.trash_page' }}">Recycle bin</a>
-    {% endif %}
-    {% if role == 'owner' %}
-    <a href="{{ url_for('ui.users') }}" class="{{ 'active' if ep == 'ui.users' }}">Staff logins</a>
-    <a href="{{ url_for('ui.region') }}" class="{{ 'active' if ep == 'ui.region' }}">Country settings</a>
-    <a href="{{ url_for('ui.branding_page') }}" class="{{ 'active' if ep == 'ui.branding_page' }}">Branding</a>
-    <a href="{{ url_for('ui.license_page') }}" class="{{ 'active' if ep == 'ui.license_page' }}">Licence <span class="badge" style="font-size:10.5px">{{ lic.label }}</span></a>
-    {% endif %}
-    <a href="{{ url_for('ui.account') }}" class="{{ 'active' if ep == 'ui.account' }}">{{ session.user }} · {{ role }}</a>
-    <a href="{{ url_for('ui.feedback', page=request.path) }}" class="{{ 'active' if ep == 'ui.feedback' }}">Send feedback</a>
-    <a href="{{ url_for('ui.logout') }}">Log out</a>
-    <div class="ver">v{{ version }}</div>
+  <nav class="side" aria-label="Main menu">
+    <a class="brand" href="{{ url_for('ui.dashboard') }}">
+      {% if brand.has_logo %}<img class="brand-logo" src="{{ url_for('hooks.brand_logo') }}" alt="">{% else %}<span class="brand-mark">{{ company[:1] }}</span>{% endif %}
+      <span><b>{{ company }}</b><small>{{ brand.brand_product_name }}</small></span>
+    </a>
+    {% for s in nav.sections %}
+    <a href="{{ url_for(s.href_ep) }}" class="nav-item{{ ' active' if s.on }}">{{ icon(s.icon) }}<span>{{ s.label }}</span>
+      {% if s.key == 'inbox' and inbox_new %}<em class="count">{{ inbox_new }}</em>{% endif %}</a>
+    {% endfor %}
+    <div class="side-foot">
+      <a href="{{ url_for('ui.account') }}" class="who"><span class="avatar">{{ (session.user or '?')[:1]|upper }}</span>
+        <span><b>{{ session.user }}</b><small>{{ role }}</small></span></a>
+      <a href="{{ url_for('ui.logout') }}" class="nav-item">{{ icon('out') }}<span>Log out</span></a>
+      <div class="ver">v{{ version }}{% if role == 'owner' %} · {{ lic.label }}{% endif %}</div>
+    </div>
   </nav>
-  <main>
-    {% if lic.state not in ('licensed', 'trial') or (lic.days_left is not none and lic.days_left <= 7 and lic.state == 'trial') %}
-      <div class="lic-banner">{{ lic.message }} · <a href="{{ url_for('ui.license_page') }}">Licence</a></div>{% endif %}
-    {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
-    {% block content %}{% endblock %}
-    {% if show_powered_by %}<div class="powered">Powered by HW Lifecycle Tracker v{{ version }}</div>{% endif %}
-  </main>
+  <label for="navtoggle" class="scrim" aria-hidden="true"></label>
+  <div class="main-col">
+    <header class="topbar noprint">
+      <label for="navtoggle" class="icon-btn menu-btn" title="Menu">{{ icon('menu') }}</label>
+      <form class="search" action="{{ url_for('ui.find') }}" method="get" role="search">
+        {{ icon('search') }}<input name="q" value="{{ request.args.get('q', '') if request.endpoint == 'ui.find' }}"
+          placeholder="Search serial, phone, customer, repair no." autocomplete="off" aria-label="Search">
+      </form>
+      <a class="btn" href="{{ url_for('ui.ticket_new') }}">{{ icon('plus') }}<span>Repair</span></a>
+      <a class="btn secondary sell-btn" href="{{ url_for('ui.invoice_new') }}">{{ icon('plus') }}<span>Sell</span></a>
+    </header>
+    {% if nav.current and nav.current.tabs|length > 1 %}
+    <nav class="tabs noprint" aria-label="{{ nav.current.label }}">
+      {% for t in nav.current.tabs %}<a href="{{ url_for(t.ep) }}" class="{{ 'on' if t.on }}">{{ t.label }}</a>{% endfor %}
+    </nav>{% endif %}
+    <main>
+      {% if lic.state not in ('licensed', 'trial') or (lic.days_left is not none and lic.days_left <= 7 and lic.state == 'trial') %}
+        <div class="lic-banner">{{ lic.message }} · <a href="{{ url_for('ui.license_page') }}">Licence</a></div>{% endif %}
+      {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+      {% if show_powered_by %}<div class="powered">Powered by HW Lifecycle Tracker v{{ version }}</div>{% endif %}
+    </main>
+  </div>
 </div>
+<nav class="bottom noprint" aria-label="Quick menu">
+  {% for s in nav.sections if s.key in ('home', 'inbox', 'service', 'sell') %}
+  <a href="{{ url_for(s.href_ep) }}" class="{{ 'on' if s.on }}">{{ icon(s.icon) }}<span>{{ s.label }}</span>
+    {% if s.key == 'inbox' and inbox_new %}<em class="count">{{ inbox_new }}</em>{% endif %}</a>
+  {% endfor %}
+  <label for="navtoggle">{{ icon('menu') }}<span>More</span></label>
+</nav>
 </body>
 </html>

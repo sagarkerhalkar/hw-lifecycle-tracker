@@ -42,6 +42,18 @@ and any device, online or offline.
 | **CI/CD** | Every push: lint, tests on Windows / macOS / Linux, end-to-end run of the real server, Docker build. Main: image to GHCR + staging deploy. Tags: downloads for every OS. [CI/CD](docs/CI_CD.md) |
 | **Runs everywhere** | Windows, macOS, Linux, Raspberry Pi; Docker (x86 + ARM); single executables; offline install bundle; installable on Android / iPhone / tablets from the browser. [Installation guide](docs/INSTALLATION.md) |
 
+
+## Update (Windows) in one word
+
+First time only, in PowerShell opened with **Run as Administrator**:
+
+```powershell
+irm https://raw.githubusercontent.com/sagarkerhalkar/hw-lifecycle-tracker/main/install/update.ps1 | iex
+```
+
+After that, whenever there is a new version, type `hwupdate` (Win+R or any command prompt). It stops the app,
+downloads the latest code, keeps your data, `.env` and logins, and starts the app again.
+
 ## Quick start (2 minutes)
 
 ```bash

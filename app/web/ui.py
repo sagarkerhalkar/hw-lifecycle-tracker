@@ -55,7 +55,16 @@ def _globals():
     from ..services import vendor_rma as V
 
     role = session.get("role", "viewer")
-    return {"region": region.get(), "role": role, "can": lambda ep, m="POST": U.allowed(role, ep, m),
+    from . import nav as NAV
+
+    inbox_new = 0
+    if session.get("user"):
+        try:
+            inbox_new = one("SELECT count(*) n FROM messages WHERE direction = 'in' AND handled = 0")["n"]
+        except Exception:  # noqa: BLE001 - the menu must never break a page
+            inbox_new = 0
+    return {"nav": NAV.build(request.endpoint, role), "inbox_new": inbox_new,
+            "region": region.get(), "role": role, "can": lambda ep, m="POST": U.allowed(role, ep, m),
             "STATUS_LABELS": T.STATUS_LABELS, "COVERAGE_LABELS": T.COVERAGE_LABELS, "SHIP_STATUSES": S.STATUSES,
             "VRMA_LABELS": V.STATUS_LABELS, "COVER_TEXT": V.COVER_TEXT,
             "courier_name": S.courier_name, "company": brand["brand_name"], "brand": brand, "lic": lic,
@@ -113,6 +122,8 @@ def dashboard():
                         " ON w.asset_id = a.id WHERE a.status IN ('in_use','in_service') GROUP BY a.id)"
                         " WHERE e BETWEEN ? AND ?", (today().isoformat(), date.fromordinal(in30).isoformat()))["n"],
         "missing_serials": len(invoicing.lines_missing_serials()),
+        "late": one(f"SELECT count(*) n FROM tickets WHERE status IN ({q}) AND sla_due < ?",
+                    (*T.OPEN_STATUSES, now_s()))["n"],
     }
     tickets = all_(f"SELECT t.*, c.name customer FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id"
                    f" WHERE t.status IN ({q}) ORDER BY t.sla_due LIMIT 10", T.OPEN_STATUSES)
@@ -124,7 +135,8 @@ def dashboard():
 
     due = P.outstanding()
     return render_template("dashboard.html", stats=stats, tickets=tickets, messages=messages, alerts=alerts,
-                           low_stock=stock_alerts.low_stock(), due_n=len(due), due_total=sum(r["due"] for r in due))
+                           low_stock=stock_alerts.low_stock(), due_n=len(due), due_total=sum(r["due"] for r in due),
+                           now=now_s())
 
 
 @bp.post("/jobs/run")

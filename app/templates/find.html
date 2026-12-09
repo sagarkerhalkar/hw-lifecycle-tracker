@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Results for “{{ q }}”</h1>
+<p class="sub">{{ hits|length }} found. Search works with serial number, phone, customer name, repair number or invoice number.</p>
+<div class="panel">
+  {% for kind, title, detail, href in hits %}
+  <a class="result" href="{{ href }}"><span class="badge b-acc">{{ kind }}</span><b>{{ title }}</b><span class="muted">{{ detail }}</span></a>
+  {% else %}<p class="muted">Nothing found. Check the spelling, or try the last 4–5 characters of the serial.</p>{% endfor %}
+</div>
+{% endblock %}

@@ -1,47 +1,73 @@
 {% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov with context %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Home{% endblock %}
 {% block content %}
-<div class="row" style="align-items:center">
-  <div><h1>Dashboard</h1><p class="sub">Everything open right now, across sales, service and delivery.</p></div>
-  <form method="post" action="{{ url_for('ui.run_jobs') }}" style="flex:0"><button class="secondary">Run checks now</button></form>
+{% set qi = nav.icons %}
+<div class="hello">
+  <div><h1>Hello, {{ session.user|capitalize }}</h1><p class="sub" style="margin:0">Here is what needs you today.</p></div>
+  <form method="post" action="{{ url_for('ui.run_jobs') }}"><button class="secondary small">Run checks now</button></form>
 </div>
-<div class="grid g4" style="margin-bottom:18px">
-  <a class="stat" href="{{ url_for('ui.tickets_list') }}"><div class="n">{{ stats.open_tickets }}</div><div class="l">Open tickets</div></a>
-  <a class="stat" href="{{ url_for('ui.shipments') }}"><div class="n">{{ stats.in_transit }}</div><div class="l">Shipments moving</div></a>
-  <a class="stat" href="{{ url_for('ui.inbox') }}"><div class="n">{{ stats.unhandled }}</div><div class="l">Messages needing a human</div></a>
-  <a class="stat" href="{{ url_for('ui.tickets_list', status='awaiting_approval') }}"><div class="n">{{ stats.awaiting_approval }}</div><div class="l">Quotes awaiting approval</div></a>
-  <a class="stat" href="{{ url_for('ui.assets_list') }}"><div class="n">{{ stats.assets }}</div><div class="l">Assets tracked</div></a>
-  <a class="stat" href="{{ url_for('ui.contracts') }}"><div class="n">{{ stats.expiring }}</div><div class="l">Cover ending in 30 days</div></a>
-  <a class="stat" href="{{ url_for('ui.invoices') }}"><div class="n">{{ stats.missing_serials }}</div><div class="l">Invoice lines missing serials</div></a>
-  <a class="stat" href="{{ url_for('ui.outstanding') }}"><div class="n">{{ due_total|money }}</div><div class="l">To collect ({{ due_n }} invoices)</div></a>
-  <a class="stat" href="{{ url_for('ui.products') }}"><div class="n">{{ low_stock|length }}</div><div class="l">Products below reorder level</div></a>
-  <a class="stat" href="{{ url_for('ui.my_jobs') }}"><div class="n">&#9654;</div><div class="l">My jobs</div></a>
-  <a class="stat" href="{{ url_for('ui.invoice_new') }}"><div class="n">+</div><div class="l">New invoice</div></a>
+
+<div class="quick">
+  <a href="{{ url_for('ui.ticket_new') }}"><span class="qi"><svg class="ic" viewBox="0 0 24 24"><path d="{{ qi.wrench }}"/></svg></span>
+    <span>New repair<small>Customer brought a device</small></span></a>
+  <a href="{{ url_for('ui.invoice_new') }}"><span class="qi"><svg class="ic" viewBox="0 0 24 24"><path d="{{ qi.cart }}"/></svg></span>
+    <span>Sell from stock<small>Pick serial, make invoice</small></span></a>
+  <a href="{{ url_for('ui.stock') }}"><span class="qi"><svg class="ic" viewBox="0 0 24 24"><path d="{{ qi.box }}"/></svg></span>
+    <span>Stock in<small>New purchase arrived</small></span></a>
+  <a href="{{ url_for('ui.assets_list') }}"><span class="qi"><svg class="ic" viewBox="0 0 24 24"><path d="{{ qi.search }}"/></svg></span>
+    <span>Check warranty<small>Any serial, any customer</small></span></a>
 </div>
+
+{% set todo = [
+  (stats.unhandled, 'Chats waiting for a reply', url_for('ui.inbox')),
+  (stats.late, 'Repairs past their promised time', url_for('ui.tickets_list')),
+  (stats.awaiting_approval, 'Quotes waiting for customer OK', url_for('ui.tickets_list', status='awaiting_approval')),
+  (due_n, 'Invoices to collect · ' ~ (due_total|money), url_for('ui.outstanding')),
+  (low_stock|length, 'Products running low', url_for('ui.products')),
+  (stats.expiring, 'Warranty / AMC ending in 30 days', url_for('ui.contracts')),
+  (stats.missing_serials, 'Invoice lines without serial', url_for('ui.invoices')),
+  (stats.in_transit, 'Couriers on the way', url_for('ui.shipments')),
+] %}
 <div class="grid g2">
   <div class="panel">
-    <h2>Open tickets by SLA</h2>
-    <table><tr><th>Ticket</th><th>Customer</th><th>Status</th><th>Cover</th><th>SLA due</th></tr>
-    {% for t in tickets %}
-      <tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}">{{ t.number }}</a><br><span class="muted">{{ t.subject[:40] }}</span></td>
-      <td>{{ t.customer or '-' }}</td><td>{{ tbadge(t.status) }}</td><td>{{ cov(t.coverage) }}</td><td>{{ t.sla_due[:16] }}</td></tr>
-    {% else %}<tr><td colspan="5" class="muted">No open tickets.</td></tr>{% endfor %}
-    </table>
+    <h2>Needs attention</h2>
+    <ul class="todo">
+      {% for n, text, href in todo if n %}
+      <li><a href="{{ href }}"><span class="num">{{ n }}</span>{{ text }}<span class="go">›</span></a></li>
+      {% else %}<li class="allclear">All clear. Nothing is waiting.</li>{% endfor %}
+    </ul>
   </div>
-  <div>
-    <div class="panel">
-      <h2>Latest customer messages</h2>
-      <table>{% for m in messages %}
-        <tr><td>{{ chan(m.channel) }}</td><td><b>{{ m.customer or m.display_name or m.address }}</b><br>{{ (m.body or '')[:70] }}</td>
-        <td class="muted">{{ m.created_at[11:16] }}</td></tr>
-      {% else %}<tr><td class="muted">No messages yet.</td></tr>{% endfor %}</table>
-    </div>
-    <div class="panel">
-      <h2>Team alerts</h2>
-      <table>{% for n in alerts %}
-        <tr><td><span class="badge b-warn">{{ n.event.replace('_',' ') }}</span></td><td>{{ n.body[:110] }}</td></tr>
-      {% else %}<tr><td class="muted">No alerts.</td></tr>{% endfor %}</table>
-    </div>
+  <div class="panel">
+    <h2>Latest chats <a class="muted" style="font-weight:400;font-size:13px;float:right" href="{{ url_for('ui.inbox') }}">Open inbox ›</a></h2>
+    <table>{% for m in messages %}
+      <tr><td style="width:1%">{{ chan(m.channel) }}</td><td><b>{{ m.customer or m.display_name or m.address }}</b><br>
+        <span class="muted">{{ (m.body or '')[:80] }}</span></td><td class="muted nowrap" style="width:1%">{{ m.created_at[11:16] }}</td></tr>
+    {% else %}<tr><td class="muted">No chats yet. When a customer messages on WhatsApp or Telegram it shows here.</td></tr>{% endfor %}</table>
   </div>
 </div>
+
+<div class="grid g4" style="margin-bottom:18px">
+  <a class="stat" href="{{ url_for('ui.tickets_list') }}"><div class="n">{{ stats.open_tickets }}</div><div class="l">Open repairs</div></a>
+  <a class="stat" href="{{ url_for('ui.assets_list') }}"><div class="n">{{ stats.assets }}</div><div class="l">Devices tracked</div></a>
+  <a class="stat" href="{{ url_for('ui.outstanding') }}"><div class="n">{{ due_total|money }}</div><div class="l">To collect</div></a>
+  <a class="stat" href="{{ url_for('ui.my_jobs') }}"><div class="n">&#9654;</div><div class="l">My jobs</div></a>
+</div>
+
+<div class="panel">
+  <h2>Open repairs <a class="muted" style="font-weight:400;font-size:13px;float:right" href="{{ url_for('ui.tickets_list') }}">See all ›</a></h2>
+  <table><tr><th>Repair</th><th>Customer</th><th>Status</th><th>Cover</th><th>Promised by</th></tr>
+  {% for t in tickets %}
+    <tr><td><a href="{{ url_for('ui.ticket', tid=t.id) }}"><b>{{ t.number }}</b></a><br><span class="muted">{{ t.subject[:44] }}</span></td>
+    <td>{{ t.customer or '-' }}</td><td>{{ tbadge(t.status) }}</td><td>{{ cov(t.coverage) }}</td>
+    <td>{% if t.sla_due and t.sla_due < now %}<span class="badge b-bad">late · {{ t.sla_due[5:16] }}</span>{% else %}{{ (t.sla_due or '')[5:16] }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No open repairs.</td></tr>{% endfor %}
+  </table>
+</div>
+{% if alerts %}
+<div class="panel">
+  <h2>Team alerts</h2>
+  <table>{% for n in alerts %}
+    <tr><td style="width:1%"><span class="badge b-warn">{{ n.event.replace('_',' ') }}</span></td><td>{{ n.body[:120] }}</td></tr>
+  {% endfor %}</table>
+</div>{% endif %}
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% from "_macros.html" import tbadge, chan, cov, del_btn with context %}
 {% block title %}Tickets{% endblock %}
 {% block content %}
-<div class="row" style="align-items:center"><div><h1>Tickets</h1><p class="sub">Repair and replacement requests from every channel.</p></div>
+<div class="row" style="align-items:center"><div><h1>Repairs</h1><p class="sub">Repair and replacement requests from every channel.</p></div>
   <div style="flex:0"><a class="btn" href="{{ url_for('ui.ticket_new') }}">+ New ticket</a></div></div>
 <div class="panel">
   <p>{% for s, label in [('open','Open'),('awaiting_approval','Awaiting approval'),('closed','Closed'),('all','All')] %}

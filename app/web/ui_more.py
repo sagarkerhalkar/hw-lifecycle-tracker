@@ -417,3 +417,34 @@ def reports_xlsx():
         return redirect(url_for("ui.reports"))
     return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f"attachment; filename=hwtrack-reports-{start}-to-{end}.xlsx"})
+
+
+# ---------- one search box for everything (top of every page) ----------
+
+@bp.get("/find")
+@login_required
+def find():
+    """Serial, phone, name, ticket or invoice number: one match opens it, several are listed."""
+    q = (request.args.get("q") or "").strip()
+    if not q:
+        return redirect(url_for("ui.dashboard"))
+    like = f"%{q}%"
+    loose = q.upper().replace("O", "0").replace("I", "1").replace("L", "1")
+    digits = "".join(ch for ch in q if ch.isdigit())
+    hits = []
+    for r in all_("SELECT id, number, subject FROM tickets WHERE number LIKE ? OR subject LIKE ? ORDER BY id DESC LIMIT 15",
+                  (like, like)):
+        hits.append(("Repair", r["number"], r["subject"], url_for("ui.ticket", tid=r["id"])))
+    for r in all_("SELECT a.id, a.serial, a.status, p.brand, p.model FROM assets a LEFT JOIN products p ON p.id = a.product_id"
+                  " WHERE upper(a.serial) LIKE upper(?) OR replace(replace(replace(upper(a.serial),'O','0'),'I','1'),'L','1')"
+                  " LIKE ? OR p.model LIKE ? ORDER BY a.id DESC LIMIT 15", (like, f"%{loose}%", like)):
+        hits.append(("Serial", r["serial"], f"{r['brand'] or ''} {r['model'] or ''} · {r['status'].replace('_', ' ')}",
+                     url_for("ui.asset", aid=r["id"])))
+    for r in all_("SELECT id, name, phone FROM customers WHERE name LIKE ? OR (? != '' AND phone LIKE ?)"
+                  " ORDER BY name LIMIT 15", (like, digits, f"%{digits[-10:]}%")):
+        hits.append(("Customer", r["name"], r["phone"] or "", url_for("ui.customer", cid=r["id"])))
+    for r in all_("SELECT id, number, invoice_date FROM invoices WHERE number LIKE ? ORDER BY id DESC LIMIT 10", (like,)):
+        hits.append(("Invoice", r["number"], r["invoice_date"], url_for("ui.invoice", iid=r["id"])))
+    if len(hits) == 1:
+        return redirect(hits[0][3])
+    return render_template("find.html", q=q, hits=hits)

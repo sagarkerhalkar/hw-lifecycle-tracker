@@ -54,3 +54,13 @@ def test_inbox_simulator(app, staff):
     r = staff.post("/inbox", data={"action": "simulate", "channel": "whatsapp", "address": "9000000000", "text": "hi"})
     assert r.status_code == 302
     assert one("SELECT * FROM messages WHERE direction = 'out'")
+
+
+def test_new_menu_search_and_home(app, staff):
+    page = staff.get("/").get_data(as_text=True)
+    for word in ("Home", "Inbox", "Service", "Sales", "Stock", "Customers", "Reports", "Settings", "Needs attention"):
+        assert word in page
+    page = staff.get("/tickets").get_data(as_text=True)
+    assert 'class="on"' in page and "Vendor RMAs" in page  # section tabs on top
+    r = staff.get("/find?q=zzzz-nothing")
+    assert r.status_code == 200 and "Nothing found" in r.get_data(as_text=True)
