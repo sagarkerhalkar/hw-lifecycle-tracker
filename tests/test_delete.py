@@ -189,3 +189,38 @@ def test_link_unknown_serial_registers_it_for_the_customer(app, staff, acme):
     assert "Send to vendor" in staff.get(f"/tickets/{tid}").get_data(as_text=True)
     r = staff.post(f"/tickets/{tid}", data={"action": "link_asset", "serial": "SNA1"}, follow_redirects=True)
     assert "Asset linked" in r.get_data(as_text=True) and T.get(tid)["coverage"] == "oem"
+
+
+def test_sell_from_stock_by_scanning_only_the_serial(app, staff):
+    from app.services import invoicing  # noqa: F401
+
+    cid = A.create_customer("Walk-in buyer", "9000000099")
+    pid = A.get_or_create_product("Dell", "Vostro 3520", "laptop", 12)
+    other = A.get_or_create_product("HP", "250 G9", "laptop", 12)
+    A.receive_stock(pid, ["VOS1", "VOS2"], supplier="Redington")
+    commit()
+    page = staff.get("/invoices/new").get_data(as_text=True)
+    assert "2 in stock" in page and "Pick the unit from your stock" in page
+    r = staff.get("/stock/lookup?serials=vos1,NEWX").get_json()
+    assert r[0]["status"] == "in_stock" and r[0]["product_id"] == pid and not r[1]["found"]
+    # product left empty: it is taken from stock
+    staff.post("/invoices/new", data={"customer_id": cid, "line_count": 1, "kind_0": "product", "qty_0": 1,
+                                      "price_0": 50000, "serials_0": "vos1"})
+    a = A.get_asset_by_serial("VOS1")
+    assert a["status"] != "in_stock" and a["customer_id"] == cid and a["product_id"] == pid
+    # a stock serial on the wrong product is refused with a clear message
+    r = staff.post("/invoices/new", data={"customer_id": cid, "line_count": 1, "kind_0": "product", "qty_0": 1,
+                                          "product_0": other, "price_0": 1, "serials_0": "VOS2"}, follow_redirects=True)
+    assert "in stock as a different product" in r.get_data(as_text=True)
+    assert A.get_asset_by_serial("VOS2")["status"] == "in_stock"
+
+
+def test_invoice_form_can_search_stock(app, staff):
+    pid = A.get_or_create_product("Dell", "Inspiron 15", "laptop", 12)
+    A.receive_stock(pid, ["DL5440A1", "DL5440A2"], supplier="Redington")
+    commit()
+    rows = staff.get("/stock/search?q=inspiron").get_json()
+    assert {r["serial"] for r in rows} == {"DL5440A1", "DL5440A2"} and rows[0]["product"] == "Dell Inspiron 15"
+    assert [r["serial"] for r in staff.get("/stock/search?q=40A2").get_json()] == ["DL5440A2"]
+    page = staff.get("/invoices/new").get_data(as_text=True)
+    assert "Pick the unit from your stock" in page and "stockdl_N" in page

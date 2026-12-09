@@ -1,6 +1,6 @@
 // Service worker: lets phones, tablets and desktops install the app from the browser
 // ("Add to Home screen" / "Install app") and shows a friendly page when the network drops.
-const CACHE = "hwtrack-v5";
+const CACHE = "hwtrack-v6";
 const SHELL = ["/static/style.css", "/static/icon-192.png", "/static/icon-512.png", "/offline"];
 
 self.addEventListener("install", (event) => {

@@ -2,7 +2,11 @@
 {% block title %}New invoice{% endblock %}
 {% block content %}
 <h1>New invoice</h1>
-<p class="sub">Each serial you enter becomes an asset with its manufacturer warranty. Add an extended-warranty or AMC plan line to sell cover at the same time.</p>
+{% if synced %}<div class="flash" style="background:#ecfdf5;border-color:#a7f3d0">Sales from your billing software come in automatically
+  (last import {{ synced.created_at[:16] }}, {{ synced.filename }}). You do <b>not</b> need to make those invoices here &mdash;
+  use this page only for a sale that is not in your billing software.</div>
+{% else %}<p class="muted" style="font-size:13px">Billing in Tally, Busy, Marg, Vyapar or Zoho? Set up <a href="{{ url_for('ui.billing_sync_page') }}">Billing sync</a> once and sales arrive here by themselves &mdash; no second entry.</p>{% endif %}
+<p class="sub">Pick each unit you sell from your stock (search by serial or model, or choose the product and tap its serial), or scan it. Product, model and warranty come from stock &mdash; nothing to type twice. Its warranty starts today.</p>
 <form method="post" id="invform">
 <div class="panel">
   <div class="row">
@@ -25,23 +29,30 @@
 </div>
 </form>
 <template id="tpl-product">
-  <div class="panel" style="background:#fafbfc" data-scan-scope data-scan-qty="input[name^=qty_]"><input type="hidden" name="kind_N" value="product">
-    <div class="row">
-      <div><label>Product</label><select name="product_N"><option value="">New product (type brand/model)...</option>
-        {% for p in products %}<option value="{{ p.id }}">{{ p.brand }} {{ p.model }} ({{ p.default_warranty_months }} m)</option>{% endfor %}</select></div>
-      <div><label>or Brand</label><input name="brand_N"></div><div><label>Model</label><input name="model_N"></div>
-      <div><label>Category</label><select name="category_N">{% for c in ['laptop','desktop','workstation','server','printer','monitor','ups','network','tablet','hdd','ssd','ram','gpu','cpu','motherboard','psu','battery','mouse','keyboard','headset','webcam','charger','cable','adapter','toner','pendrive'] %}<option>{{ c }}</option>{% endfor %}</select></div>
-      <div><label>Warranty months</label><input name="warranty_N" type="number" placeholder="12"></div>
-      <div><label>Warranty given by</label><select name="warrantyby_N"><option value="">Product default</option><option value="oem">Manufacturer (OEM)</option><option value="shop">Our shop (e.g. assembled PC)</option></select></div>
-    </div>
-    <div class="row"><div><label>Qty</label><input name="qty_N" type="number" value="1" min="1"></div>
+  <div class="panel line-product" style="background:#fafbfc" data-scan-scope data-scan-qty="input[name^=qty_]"><input type="hidden" name="kind_N" value="product">
+    <label><b>1. Pick the unit from your stock</b> &mdash; type a few letters of the serial or the model and choose it, <i>or</i> choose the product below and tap its serial.</label>
+    <input class="stock-search" list="stockdl_N" autocomplete="off" oninput="stockSearch(this)" placeholder="Search stock: serial or model, e.g. DL54 or Inspiron">
+    <datalist id="stockdl_N"></datalist>
+    <div class="row" style="margin-top:8px">
+      <div><label>Product</label><select name="product_N" onchange="productChanged(this)"><option value="">Choose a product to see its units in stock...</option>
+        {% for p in products %}<option value="{{ p.id }}" data-months="{{ p.default_warranty_months }}">{{ p.brand }} {{ p.model }}{% if p.stock %} &middot; {{ p.stock }} in stock{% endif %}</option>{% endfor %}</select></div>
+      <div><label>Qty</label><input name="qty_N" type="number" value="1" min="1"></div>
       <div><label>Unit price (excl. {{ region.tax_name }})</label><input name="price_N" type="number" step="0.01"></div>
-      <div><label>{{ region.tax_name }} %</label><input name="gst_N" type="number" step="0.01" value="{{ region.tax_rate }}"></div></div>
-    <label>Serial numbers (one per line - count must match qty). No serial on the invoice? Take a photo of the sticker, box or challan, or scan the barcode.</label>
-    <textarea name="serials_N" data-scan-target></textarea><div class="scan-tools"></div>
-    <p class="muted" style="font-size:12.5px;margin:2px 0 6px">Items tracked by <b>tag</b> (mouse, keyboard) get our own tag numbers automatically; items tracked by <b>quantity</b> (cables, adapters) need no serials. Set this per product on the Products page.
-      <button type="button" class="small secondary" onclick="pickStock(this)">Pick from stock</button></p>
-    <div class="row"><div><label>Fitted inside device (serial) - for a part sold into a customer's PC</label><input name="parent_N" placeholder="e.g. DL5440A1"></div></div>
+      <div><label>{{ region.tax_name }} %</label><input name="gst_N" type="number" step="0.01" value="{{ region.tax_rate }}"></div>
+    </div>
+    <div class="stock-chips" style="margin:2px 0 8px"></div>
+    <label><b>2. Serial number(s) on this line</b> &mdash; filled when you pick from stock. You can also scan with a barcode scanner or type (one per line), e.g. for a unit that was never entered in stock.</label>
+    <textarea name="serials_N" data-scan-target rows="2" oninput="serialsChanged(this)" placeholder="Picked serials appear here - or scan / type"></textarea><div class="scan-tools"></div>
+    <div class="stock-status muted" style="font-size:13px;margin:4px 0 8px"></div>
+    <div class="row">
+      <div><label>Warranty months</label><input name="warranty_N" type="number" placeholder="product default"></div>
+      <div><label>Warranty given by</label><select name="warrantyby_N"><option value="">Product default</option><option value="oem">Manufacturer (OEM)</option><option value="shop">Our shop (e.g. assembled PC)</option></select></div>
+      <div><label>Fitted inside device (serial) - a part sold into a customer's PC</label><input name="parent_N" placeholder="e.g. DL5440A1"></div>
+    </div>
+    <details><summary class="muted" style="cursor:pointer">Not in stock and not in the product list? Add a new product here</summary>
+      <div class="row"><div><label>Brand</label><input name="brand_N"></div><div><label>Model</label><input name="model_N"></div>
+      <div><label>Category</label><select name="category_N">{% for c in ['laptop','desktop','workstation','server','printer','monitor','ups','network','tablet','hdd','ssd','ram','gpu','cpu','motherboard','psu','battery','mouse','keyboard','headset','webcam','charger','cable','adapter','toner','pendrive'] %}<option>{{ c }}</option>{% endfor %}</select></div></div>
+      <p class="muted" style="font-size:12.5px">Items tracked by <b>tag</b> (mouse, keyboard) get our own tag numbers; items tracked by <b>quantity</b> (cables) need no serials &mdash; set this on the Products page.</p></details>
     <details><summary class="muted" style="cursor:pointer">Components inside (custom-built PC: disk, RAM, GPU...) - optional, for qty 1</summary>
       <label>One per line: type, brand model, serial, warranty months - e.g. <code>ssd, Samsung 980 1TB, S6B2NJ0R123456, 60</code></label>
       <textarea name="components_N" placeholder="ssd, Samsung 980 1TB, S6B2NJ0R123456, 60&#10;ram, Kingston 16GB DDR4, KF432C16-ABC123, 0&#10;gpu, NVIDIA RTX 4060, 1324567890123, 36"></textarea></details>
@@ -69,21 +80,85 @@ function addLine(kind) {
   n += 1; document.getElementById('line_count').value = n;
 }
 addLine('product');
-async function pickStock(btn) {
-  const scope = btn.closest('[data-scan-scope]');
+function serialsOf(t) { return t.value.split(/\s+/).map(x => x.trim().toUpperCase()).filter(Boolean); }
+function esc(x) { const d = document.createElement('div'); d.textContent = x; return d.innerHTML; }
+const lookupTimers = new WeakMap();
+function serialsChanged(t) {
+  const scope = t.closest('.line-product');
+  const list = serialsOf(t);
+  if (list.length) scope.querySelector('input[name^=qty_]').value = list.length;
+  markChips(scope);
+  clearTimeout(lookupTimers.get(t));
+  lookupTimers.set(t, setTimeout(() => lookupSerials(scope, list), 350));
+}
+async function lookupSerials(scope, list) {
+  const box = scope.querySelector('.stock-status');
+  if (!list.length) { box.innerHTML = ''; return; }
+  let rows = [];
+  try { rows = await (await fetch('/stock/lookup?serials=' + encodeURIComponent(list.join(',')))).json(); } catch (e) { return; }
   const sel = scope.querySelector('select[name^=product_]');
-  if (!sel.value) { alert('Choose a product first'); return; }
-  const rows = await (await fetch('/stock/available?product_id=' + sel.value)).json();
-  if (!rows.length) { alert('No units of this product in stock'); return; }
-  const qty = parseInt(scope.querySelector('input[name^=qty_]').value || '1', 10);
-  const pick = prompt(`In stock (${rows.length}):\n` + rows.slice(0, 30).map(r => r.serial).join('\n') +
-                      `\n\nHow many to add (oldest first)?`, String(qty));
-  const n = parseInt(pick || '0', 10);
-  if (!n) return;
+  box.innerHTML = rows.map(r => r.found && r.status === 'in_stock'
+      ? `<span style="color:#047857">&#10003; ${esc(r.serial)} - in stock: ${esc(r.product || '')}</span>`
+      : r.found ? `<span style="color:#b91c1c">&#10007; ${esc(r.serial)} - already ${esc(r.status)} (not in stock)</span>`
+      : `<span>&#8226; ${esc(r.serial)} - new serial (choose the product)</span>`).join('<br>');
+  const inStock = rows.filter(r => r.found && r.status === 'in_stock');
+  const prods = [...new Set(inStock.map(r => String(r.product_id)))];
+  if (!sel.value && prods.length === 1 && inStock.length) { sel.value = prods[0]; productChanged(sel, true); }
+}
+async function productChanged(sel, keepStatus) {
+  const scope = sel.closest('.line-product');
+  const chips = scope.querySelector('.stock-chips');
+  const opt = sel.selectedOptions[0];
+  const w = scope.querySelector('input[name^=warranty_]');
+  if (opt && opt.dataset.months && !w.value) w.placeholder = opt.dataset.months + ' (product default)';
+  chips.innerHTML = '';
+  if (!sel.value) return;
+  let rows = [];
+  try { rows = await (await fetch('/stock/available?product_id=' + sel.value)).json(); } catch (e) { return; }
+  if (!rows.length) { chips.innerHTML = '<span class="muted" style="font-size:13px">None of this product in stock - scan or type the serial below.</span>'; return; }
+  chips.innerHTML = `<div class="muted" style="font-size:13px;margin-bottom:4px">In stock (${rows.length}) - tap to add or remove:</div>` +
+    rows.slice(0, 80).map(r => `<button type="button" class="small secondary chip" data-serial="${esc(r.serial)}" title="${esc(r.supplier || '')} ${esc(r.ref || '')}" onclick="toggleSerial(this)">${esc(r.serial)}</button>`).join(' ');
+  markChips(scope);
+}
+const searchTimers = new WeakMap();
+function stockSearch(inp) {
+  const scope = inp.closest('.line-product');
+  const dl = scope.querySelector('datalist');
+  const v = inp.value.trim();
+  const hit = [...dl.options].find(o => o.value.toUpperCase() === v.toUpperCase() && o.dataset.product);
+  if (hit) {  // a unit was chosen from the list: add it to the line
+    const t = scope.querySelector('[data-scan-target]');
+    const list = serialsOf(t);
+    if (!list.includes(hit.value)) t.value = [...list, hit.value].join('\n');
+    const sel = scope.querySelector('select[name^=product_]');
+    if (!sel.value) { sel.value = hit.dataset.product; productChanged(sel, true); }
+    inp.value = '';
+    serialsChanged(t);
+    return;
+  }
+  clearTimeout(searchTimers.get(inp));
+  searchTimers.set(inp, setTimeout(async () => {
+    if (v.length < 2) { dl.innerHTML = ''; return; }
+    let rows = [];
+    try { rows = await (await fetch('/stock/search?q=' + encodeURIComponent(v))).json(); } catch (e) { return; }
+    dl.innerHTML = rows.map(r => `<option value="${esc(r.serial)}" data-product="${r.product_id || ''}" label="${esc(r.product)}${r.supplier ? ' - ' + esc(r.supplier) : ''}">`).join('');
+  }, 250));
+}
+function toggleSerial(btn) {
+  const scope = btn.closest('.line-product');
   const t = scope.querySelector('[data-scan-target]');
-  const have = t.value.split(/\s+/).filter(Boolean);
-  rows.filter(r => !have.includes(r.serial)).slice(0, n).forEach(r => have.push(r.serial));
-  t.value = have.join('\n');
+  let list = serialsOf(t);
+  const s = btn.dataset.serial;
+  list = list.includes(s) ? list.filter(x => x !== s) : [...list, s];
+  t.value = list.join('\n');
+  serialsChanged(t);
+}
+function markChips(scope) {
+  const list = serialsOf(scope.querySelector('[data-scan-target]'));
+  scope.querySelectorAll('.chip').forEach(b => {
+    const on = list.includes(b.dataset.serial);
+    b.style.background = on ? '#2563eb' : ''; b.style.color = on ? '#fff' : '';
+  });
 }
 </script>
 {% endblock %}

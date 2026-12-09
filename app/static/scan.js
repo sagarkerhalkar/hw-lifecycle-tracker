@@ -19,7 +19,7 @@
     serial = serial.trim().toUpperCase();
     if (!serial || list.includes(serial)) return false;
     if (t.tagName === "INPUT") { t.value = serial; } else { list.push(serial); t.value = list.join("\n"); }
-    t.dispatchEvent(new Event("change"));
+    t.dispatchEvent(new Event("change")); t.dispatchEvent(new Event("input"));
     return true;
   }
   function results(scope) {

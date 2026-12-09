@@ -245,8 +245,19 @@ def invoice_new():
                   "description": f.get(f"desc_{i}") or None, "components": f.get(f"components_{i}"),
                   "parent_serial": (f.get(f"parent_{i}") or "").strip() or None}
             if kind == "product":
+                typed = [s.strip().upper() for s in (ln["serials"] or "").split() if s.strip()]
+                stock = [A.get_asset_by_serial(s) for s in typed]
+                stock = [a for a in stock if a and a["status"] == "in_stock"]
                 if f.get(f"product_{i}"):
                     ln["product_id"] = int(f[f"product_{i}"])
+                    wrong = [a["serial"] for a in stock if a["product_id"] != ln["product_id"]]
+                    if wrong:
+                        get_db_rollback()
+                        flash(f"Serial {', '.join(wrong)} is in stock as a different product. Choose that product, or "
+                              "leave Product empty and the app picks it from stock.")
+                        return redirect(url_for("ui.invoice_new"))
+                elif stock and len({a["product_id"] for a in stock}) == 1:  # scanned from stock: product is known
+                    ln["product_id"] = stock[0]["product_id"]
                 elif f.get(f"brand_{i}") and f.get(f"model_{i}"):
                     ln.update(brand=f[f"brand_{i}"], model=f[f"model_{i}"], category=f.get(f"category_{i}") or "laptop",
                               warranty_months=f.get(f"warranty_{i}") or 12)
@@ -266,9 +277,12 @@ def invoice_new():
             flash(f"Could not save invoice: {exc}")
             return redirect(url_for("ui.invoice_new"))
         return _done("Invoice saved - assets and warranties created", "ui.invoice", iid=inv)
-    return render_template("invoice_new.html",
+    synced = one("SELECT created_at, filename FROM sync_log WHERE kind = 'sales' AND created > 0 "
+                 "ORDER BY id DESC LIMIT 1")
+    return render_template("invoice_new.html", synced=synced,
                            customers=all_("SELECT id, name FROM customers ORDER BY name"),
-                           products=all_("SELECT * FROM products ORDER BY brand, model"),
+                           products=all_("SELECT p.*, (SELECT count(*) FROM assets a WHERE a.product_id = p.id"
+                                         " AND a.status = 'in_stock') AS stock FROM products p ORDER BY p.brand, p.model"),
                            plans=all_("SELECT * FROM plans WHERE active = 1"), today=today().isoformat(),
                            preset_customer=request.args.get("customer_id", type=int))
 
@@ -740,6 +754,41 @@ def stock_available():
 
     return jsonify([{"serial": r["serial"], "id": r["id"], "supplier": r["supplier"], "ref": r["purchase_ref"]}
                     for r in A.in_stock(request.args.get("product_id", type=int), 200)])
+
+
+@bp.get("/stock/search")
+@login_required
+def stock_search():
+    """For the invoice form: units in stock whose serial, brand or model contains the typed text."""
+    from flask import jsonify
+
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 2:
+        return jsonify([])
+    like = f"%{q}%"
+    rows = all_("SELECT a.serial, a.product_id, a.supplier, p.brand, p.model FROM assets a "
+                "LEFT JOIN products p ON p.id = a.product_id WHERE a.status = 'in_stock' AND a.customer_id IS NULL "
+                "AND (a.serial LIKE ? OR p.brand LIKE ? OR p.model LIKE ? OR (p.brand || ' ' || p.model) LIKE ?) "
+                "ORDER BY a.serial LIMIT 40", (like, like, like, like))
+    return jsonify([{"serial": r["serial"], "product_id": r["product_id"],
+                     "product": f"{r['brand'] or ''} {r['model'] or ''}".strip(), "supplier": r["supplier"]}
+                    for r in rows])
+
+
+@bp.get("/stock/lookup")
+@login_required
+def stock_lookup():
+    """For the invoice form: a scanned serial -> its product and whether it can be sold from stock."""
+    from flask import jsonify
+
+    out = []
+    for s in [x.strip().upper() for x in (request.args.get("serials") or "").split(",") if x.strip()][:200]:
+        a = A.get_asset_by_serial(s)
+        p = A.get_product(a["product_id"]) if a and a["product_id"] else None
+        out.append({"serial": s, "found": bool(a), "status": a["status"] if a else None,
+                    "product_id": a["product_id"] if a else None,
+                    "product": f"{p['brand']} {p['model']}" if p else None})
+    return jsonify(out)
 
 
 # ---------- stock inward (serials captured once, from the distributor) ----------
